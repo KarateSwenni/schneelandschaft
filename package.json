@@ -1,7 +1,7 @@
 {
   "name": "schneelandschaft",
   "productName": "Schneelandschaft",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Winter-Overlay fuer den Windows-Desktop: fallender Schnee, Tiere inklusive Eisbaeren-Familie, Schneemann, Weihnachtsmann und Schneepflug.",
   "main": "main.js",
   "private": true,
@@ -20,6 +20,7 @@
     "test": "node tools/smoke.mjs && node tools/update-test.mjs",
     "test:update": "node tools/update-test.mjs",
     "preview": "node tools/preview.cjs",
+    "icon": "node tools/make-icon.cjs",
     "portable": "node tools/build-portable.cjs"
   },
   "license": "MIT",

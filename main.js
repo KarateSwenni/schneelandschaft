@@ -12,6 +12,7 @@ const {
   net,
   protocol,
   screen,
+  shell,
 } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -342,9 +343,57 @@ function skyItem(key, label) {
   };
 }
 
+// Legt eine Desktop-Verknuepfung mit Schneeflocken-Symbol an. Der Launcher
+// macht das bei der Installation; hier laesst sie sich fuer die portable
+// Version oder nach dem Verschieben des Ordners erneut anlegen.
+async function createDesktopShortcut() {
+  if (!app.isPackaged) {
+    await dialog.showMessageBox({
+      type: 'info',
+      title: 'Schneelandschaft',
+      message: 'Im Entwicklungsbetrieb nicht verfügbar.',
+      detail: 'Die Verknüpfung wird von der installierten oder portablen App angelegt.',
+      buttons: ['OK'],
+    });
+    return;
+  }
+
+  try {
+    const iconPath = path.join(__dirname, 'schneeflocke.ico');
+    const shortcut = path.join(app.getPath('desktop'), 'Schneelandschaft.lnk');
+    const target = process.execPath;
+
+    const ok = shell.writeShortcutLink(shortcut, 'create', {
+      target,
+      cwd: path.dirname(target),
+      description: 'Schneelandschaft',
+      icon: fs.existsSync(iconPath) ? iconPath : target,
+      iconIndex: 0,
+    });
+    if (!ok) throw new Error('Windows hat die Verknüpfung nicht angelegt.');
+
+    log(`Desktop-Verknuepfung angelegt: ${shortcut}`);
+    await dialog.showMessageBox({
+      type: 'info',
+      title: 'Schneelandschaft',
+      message: 'Desktop-Verknüpfung angelegt.',
+      detail: shortcut,
+      buttons: ['OK'],
+    });
+  } catch (err) {
+    log(`Desktop-Verknuepfung fehlgeschlagen: ${err.message}`);
+    await dialog.showMessageBox({
+      type: 'error',
+      title: 'Schneelandschaft',
+      message: 'Die Desktop-Verknüpfung konnte nicht angelegt werden.',
+      detail: err.message,
+      buttons: ['OK'],
+    });
+  }
+}
+
 function buildTrayMenu() {
   if (!tray) return;
-
   const intensityItem = (value, label) => ({
     label,
     type: 'radio',
@@ -408,6 +457,13 @@ function buildTrayMenu() {
       click: () => restartApp(),
     });
   }
+
+  template.push({
+    label: 'Desktop-Verknüpfung anlegen',
+    click: () => {
+      createDesktopShortcut();
+    },
+  });
 
   if (portableMode) {
     template.push(

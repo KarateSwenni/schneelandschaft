@@ -30,6 +30,7 @@ const MANIFEST = path.join(DIST, 'manifest.json');
 const ELECTRON_DIST = path.join(ROOT, 'node_modules', 'electron', 'dist');
 
 const APP_FILES = ['main.js', 'preload.js', 'updater.js', 'icon.js', 'windows-watcher.js'];
+const ICO = path.join(ROOT, 'assets', 'schneeflocke.ico');
 const APP_DIRS = ['src', 'scripts'];
 
 function fail(message) {
@@ -146,12 +147,26 @@ for (const dir of APP_DIRS) {
   fs.cpSync(from, path.join(appDir, dir), { recursive: true });
 }
 
+// Das Schneeflocken-Symbol gehoert auch ins App-Paket, damit ein Update es
+// auf bereits installierten Rechnern nachliefert.
+if (!fs.existsSync(ICO)) {
+  fail('assets/schneeflocke.ico fehlt. Bitte "node tools/make-icon.cjs" ausfuehren.');
+}
+fs.copyFileSync(ICO, path.join(appDir, 'schneeflocke.ico'));
+
 // Marker: main.js erkennt daran den Portable-Betrieb und legt "Daten" an.
 fs.writeFileSync(
   path.join(OUT, 'portable.flag'),
   'Schneelandschaft Portable\n',
   'utf8'
 );
+
+// Schneeflocken-Symbol fuer die Desktop-Verknuepfung. Es liegt neben der EXE,
+// damit der Launcher es ohne Umweg findet.
+if (!fs.existsSync(ICO)) {
+  fail('assets/schneeflocke.ico fehlt. Bitte "node tools/make-icon.cjs" ausfuehren.');
+}
+fs.copyFileSync(ICO, path.join(OUT, 'schneeflocke.ico'));
 
 // Versionsstempel: Der GitHub-Launcher vergleicht diese Datei mit der
 // neuesten Release-Version und entscheidet, ob ein Update noetig ist.

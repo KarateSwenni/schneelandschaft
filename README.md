@@ -87,6 +87,10 @@ direkt vom GitHub-Repo. Es müssen weder Node.js noch npm oder Electron
 installiert werden, und es sind keine Administratorrechte nötig.
 
 - Installationsordner: `%LOCALAPPDATA%\Schneelandschaft\app`
+- Beim ersten Start legt der Launcher eine **Desktop-Verknüpfung mit
+  Schneeflocken-Symbol** an. Fehlt sie später (z. B. nach dem Aufräumen des
+  Desktops), erzeugt sie der nächste Start oder der Tray-Menüpunkt
+  **Desktop-Verknüpfung anlegen** erneut.
 - Updates prüft die App selbst: einmal beim Start (bewusst zeitlich
   versetzt) und auf Klick im Tray-Menü unter **Nach Updates suchen**.
   Es gibt keine periodischen Prüfungen im laufenden Betrieb.
@@ -146,6 +150,9 @@ sind nicht nötig.
   Start warnen: „Weitere Informationen“ → „Trotzdem ausführen“.
 - Das ZIP vor dem Start entpacken; Windows kann die App nicht direkt aus dem
   ZIP heraus starten.
+- Eine Desktop-Verknüpfung mit Schneeflocken-Symbol legt der Tray-Menüpunkt
+  **Desktop-Verknüpfung anlegen** an – praktisch, wenn der Ordner auf einem
+  USB-Stick liegt oder verschoben wurde.
 
 ## Updates
 
@@ -180,6 +187,7 @@ Rechtsklick auf das Schneeflocken-Symbol im Infobereich der Taskleiste:
 | **Effekte** | Tiere (inkl. Rentierherden, Schneeeule und Eisbären-Familie), Weihnachtsmann, Schneemann, Tannenbaum, Schneepflug, Windböen einzeln schalten |
 | **Himmel & Frost** | Mond, Sterne, Frost-Ecken, Bodendunst |
 | **Nach Updates suchen** | Prüft GitHub und installiert nur geänderte Dateien |
+| **Desktop-Verknüpfung anlegen** | Legt eine Verknüpfung mit Schneeflocken-Symbol an |
 | **Mit Windows starten** | Autostart ein/aus (entfällt in der Portable-Version) |
 | **Beenden** | Overlay schließen |
 
@@ -330,6 +338,7 @@ main.js                 Electron-Hauptprozess (Overlay, Tray, Autostart)
 updater.js              Update-Prüfung, SHA-256-Manifest, nur geänderte Dateien
 preload.js              schmale IPC-Brücke
 icon.js                 erzeugt das Tray-Icon zur Laufzeit (PNG)
+assets/schneeflocke.ico Schneeflocken-Symbol für die Desktop-Verknüpfung
 windows-watcher.js      startet/hält den PowerShell-Fenster-Scanner
 scripts/windows.ps1     Fenster-Enumeration über Win32/DWM
 .github/workflows/      Tests und automatischer Release-Build
@@ -347,6 +356,7 @@ src/js/draw.js          Zeichenhelfer
 src/js/sprites.js       vorgerenderte Flocken und Frost
 tools/smoke.mjs         Simulationstest ohne Fenster
 tools/update-test.mjs   Test der Update-Prüfung mit lokalem Release-Server
+tools/make-icon.cjs     erzeugt assets/schneeflocke.ico neu
 tools/preview.cjs       Screenshot-/Vorschauwerkzeug
 tools/watch-test.cjs    Test der Fenster-Erkennung
 ```
@@ -446,4 +456,6 @@ Beim nächsten Programmstart (oder per Tray-Menü) lädt die App das kleine
 Manifest, schreibt nur geänderte Dateien und lässt den Ordner `Daten` in Ruhe.
 
 Manuell bauen: `npm run portable`. Der Launcher liegt unter
-`launcher/Schneelandschaft.cmd`.
+`launcher/Schneelandschaft.cmd`. Das Schneeflocken-Symbol
+(`assets/schneeflocke.ico`) ist eingecheckt; neu erzeugen lässt es sich mit
+`node tools/make-icon.cjs`.

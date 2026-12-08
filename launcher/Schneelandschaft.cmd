@@ -21,10 +21,12 @@ $Repo = 'KarateSwenni/schneelandschaft'
 $Root = Join-Path $env:LOCALAPPDATA 'Schneelandschaft'
 $App = Join-Path $Root 'app'
 $Exe = Join-Path $App 'Schneelandschaft.exe'
-$Updater = Join-Path $App 'updater.js'
+$Updater = Join-Path $App 'resources\app\updater.js'
 $Log = Join-Path $Root 'launcher.log'
 $Base = "https://github.com/$Repo/releases/latest/download"
 $ZipUrl = "$Base/Schneelandschaft.zip"
+$Icon = Join-Path $App 'schneeflocke.ico'
+$Shortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Schneelandschaft.lnk'
 
 $TmpRoot = Join-Path $env:TEMP ('schneelandschaft-install-' + [guid]::NewGuid().ToString('N'))
 $TmpZip = Join-Path $TmpRoot 'Schneelandschaft.zip'
@@ -60,6 +62,32 @@ function Start-App {
   Start-Process -FilePath $Exe -WorkingDirectory $App
 }
 
+# Legt einmalig eine Desktop-Verknuepfung mit Schneeflocken-Symbol an.
+# Fehler duerfen den Programmstart nie verhindern.
+function Ensure-Shortcut {
+  try {
+    if (Test-Path -LiteralPath $Shortcut) { return }
+
+    $icon = $Icon
+    if (-not (Test-Path -LiteralPath $icon)) {
+      $icon = Join-Path $App 'resources\app\schneeflocke.ico'
+    }
+
+    $shell = New-Object -ComObject WScript.Shell
+    $lnk = $shell.CreateShortcut($Shortcut)
+    $lnk.TargetPath = $Exe
+    $lnk.WorkingDirectory = $App
+    $lnk.Description = 'Schneelandschaft'
+    if (Test-Path -LiteralPath $icon) {
+      $lnk.IconLocation = '{0},0' -f $icon
+    }
+    $lnk.Save()
+    Write-Log 'Desktop-Verknuepfung angelegt.'
+  } catch {
+    Write-Log ('Desktop-Verknuepfung nicht angelegt: ' + $_.Exception.Message)
+  }
+}
+
 try {
   New-Item -ItemType Directory -Force -Path $Root | Out-Null
   Write-Log 'Launcher gestartet.'
@@ -72,6 +100,7 @@ try {
     if ($running) {
       Write-Log 'App laeuft bereits - oeffne vorhandene Instanz.'
     }
+    Ensure-Shortcut
     Start-App
     exit 0
   }
@@ -98,14 +127,19 @@ try {
   Write-Host '  Installiere ...'
 
   # /MIR spiegelt die neue Version, /XD Daten schuetzt Einstellungen und Log.
-  $robocopyArgs = '\"{0}\" \"{1}\" /MIR /XD Daten /NFL /NDL /NJH /NJS /R:2 /W:2' -f $TmpApp, $App
+  # Wichtig: echte Anfuehrungszeichen, kein \" - sonst scheitert robocopy mit 16.
+  $robocopyArgs = '"{0}" "{1}" /MIR /XD Daten /NFL /NDL /NJH /NJS /R:2 /W:2' -f $TmpApp, $App
   $copy = Start-Process -FilePath 'robocopy.exe' -ArgumentList $robocopyArgs -Wait -PassThru -WindowStyle Hidden
   if ($copy.ExitCode -ge 8) {
     throw ('Kopieren fehlgeschlagen (robocopy ' + $copy.ExitCode + ').')
   }
+  if (-not (Test-Path -LiteralPath $Exe)) {
+    throw 'Die App wurde kopiert, aber die EXE fehlt.'
+  }
 
   Write-Log 'Installation abgeschlossen.'
   Write-Host '  Fertig.'
+  Ensure-Shortcut
   Start-App
   exit 0
 } catch {
