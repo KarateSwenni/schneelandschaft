@@ -14,6 +14,7 @@
     "url": "https://github.com/KarateSwenni/schneelandschaft/issues"
   },
   "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
     "start": "electron .",
     "dev": "electron . --dev",
     "test": "node tools/smoke.mjs",

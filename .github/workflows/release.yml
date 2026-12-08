@@ -27,6 +27,11 @@ jobs:
       - name: Abhaengigkeiten installieren
         run: npm ci
 
+      # Electron 45 laedt seine Laufzeit nicht mehr automatisch per
+      # postinstall. Der Aufruf ist bei bereits vorhandener Laufzeit ein No-op.
+      - name: Electron-Laufzeit laden
+        run: node node_modules/electron/install.js
+
       - name: Tests ausfuehren
         run: npm test
 
