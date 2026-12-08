@@ -1,0 +1,17 @@
+# Abhaengigkeiten und Builds
+node_modules/
+dist/
+Daten/
+*.log
+
+# Generierte Vorschauen - nur die in der README gezeigten behalten
+tools/preview/*
+!tools/preview/32-yeti-lichterkette.png
+!tools/preview/33-schneeeule-fenster.png
+!tools/preview/34-schneeeule-schleife.png
+!tools/preview/35-eisbaeren-familie.png
+
+# Windows-Kram
+Thumbs.db
+Desktop.ini
+.DS_Store

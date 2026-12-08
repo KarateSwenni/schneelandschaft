@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Abhaengigkeiten installieren
+        run: npm ci
+
+      - name: Tests ausfuehren
+        run: npm test
+
+      - name: Version ermitteln
+        id: version
+        shell: pwsh
+        run: |
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          "value=$($pkg.version)" >> $env:GITHUB_OUTPUT
+
+      - name: Portable Version bauen
+        run: node tools/build-portable.cjs
+
+      - name: Release-Dateien vorbereiten
+        shell: pwsh
+        run: |
+          Copy-Item -LiteralPath 'dist/Schneelandschaft-portable.zip' -Destination 'dist/Schneelandschaft.zip' -Force
+          if (-not (Test-Path -LiteralPath 'dist/version.txt')) {
+            throw 'dist/version.txt fehlt.'
+          }
+          if (-not (Test-Path -LiteralPath 'launcher/Schneelandschaft.cmd')) {
+            throw 'launcher/Schneelandschaft.cmd fehlt.'
+          }
+
+      - name: Release veroeffentlichen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = '${{ steps.version.outputs.value }}'
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+          } else {
+            $tag = "v$version"
+          }
+
+          $assets = @(
+            'dist/Schneelandschaft.zip',
+            'dist/version.txt',
+            'launcher/Schneelandschaft.cmd'
+          )
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Assets konnten nicht hochgeladen werden.' }
+            gh release edit $tag --title "Schneelandschaft $version"
+          } else {
+            gh release create $tag @assets `
+              --title "Schneelandschaft $version" `
+              --notes "Automatischer Windows-Build mit Electron. Enthaelt die portable App (Schneelandschaft.zip), die Versionsdatei und den Update-Launcher Schneelandschaft.cmd."
+            if ($LASTEXITCODE -ne 0) { throw 'Release konnte nicht erstellt werden.' }
+          }
+
+          Write-Host "Release $tag ist online."

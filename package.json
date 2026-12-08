@@ -1,0 +1,27 @@
+{
+  "name": "schneelandschaft",
+  "productName": "Schneelandschaft",
+  "version": "1.1.0",
+  "description": "Winter-Overlay fuer den Windows-Desktop: fallender Schnee, Tiere inklusive Eisbaeren-Familie, Schneemann, Weihnachtsmann und Schneepflug.",
+  "main": "main.js",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KarateSwenni/schneelandschaft.git"
+  },
+  "homepage": "https://github.com/KarateSwenni/schneelandschaft",
+  "bugs": {
+    "url": "https://github.com/KarateSwenni/schneelandschaft/issues"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node tools/smoke.mjs",
+    "preview": "node tools/preview.cjs",
+    "portable": "node tools/build-portable.cjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.6.0"
+  }
+}

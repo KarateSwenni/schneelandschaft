@@ -1,0 +1,196 @@
+'use strict';
+
+/**
+ * Baut eine portable Windows-Version:
+ *
+ *   node tools/build-portable.cjs
+ *
+ * Ergebnis:
+ *   dist/Schneelandschaft-portable/      (Ordner zum Kopieren)
+ *   dist/Schneelandschaft-portable.zip   (zum Weitergeben)
+ *
+ * Die Portable-Version enthaelt die komplette Electron-Laufzeit. Auf dem
+ * Zielrechner muessen weder Node.js noch npm oder Electron installiert sein.
+ * Einstellungen und Log landen im Unterordner "Daten" neben der EXE.
+ *
+ * Mit --no-zip laesst sich das (langsame) Packen des ZIPs ueberspringen.
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const DIST = path.join(ROOT, 'dist');
+const OUT = path.join(DIST, 'Schneelandschaft-portable');
+const ZIP = path.join(DIST, 'Schneelandschaft-portable.zip');
+const ELECTRON_DIST = path.join(ROOT, 'node_modules', 'electron', 'dist');
+
+const APP_FILES = ['main.js', 'preload.js', 'icon.js', 'windows-watcher.js'];
+const APP_DIRS = ['src', 'scripts'];
+
+function fail(message) {
+  console.error(`\nFehler: ${message}\n`);
+  process.exit(1);
+}
+
+function formatMb(bytes) {
+  return `${(bytes / (1024 * 1024)).toFixed(0)} MB`;
+}
+
+function dirSize(dir) {
+  let total = 0;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) total += dirSize(full);
+    else if (entry.isFile()) total += fs.statSync(full).size;
+  }
+  return total;
+}
+
+function psQuote(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+if (!fs.existsSync(path.join(ELECTRON_DIST, 'electron.exe'))) {
+  fail('node_modules/electron/dist/electron.exe fehlt. Bitte "npm install" ausfuehren.');
+}
+
+if (!OUT.startsWith(DIST + path.sep)) {
+  fail('Unerwarteter Zielpfad.');
+}
+
+console.log('Baue portable Version ...');
+
+// Alten Build komplett entfernen, damit keine veralteten Dateien uebrig bleiben.
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(OUT, { recursive: true });
+
+console.log('  kopiere Electron-Laufzeit ...');
+fs.cpSync(ELECTRON_DIST, OUT, { recursive: true });
+
+// Die EXE umbenennen; Electron laedt die App trotzdem aus resources/app.
+const oldExe = path.join(OUT, 'electron.exe');
+const newExe = path.join(OUT, 'Schneelandschaft.exe');
+fs.renameSync(oldExe, newExe);
+
+console.log('  kopiere App-Dateien ...');
+const appDir = path.join(OUT, 'resources', 'app');
+fs.mkdirSync(appDir, { recursive: true });
+
+const sourcePkg = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')
+);
+const appPkg = {
+  name: sourcePkg.name,
+  productName: sourcePkg.productName,
+  version: sourcePkg.version,
+  description: sourcePkg.description,
+  main: sourcePkg.main,
+  private: true,
+  license: sourcePkg.license,
+};
+fs.writeFileSync(
+  path.join(appDir, 'package.json'),
+  `${JSON.stringify(appPkg, null, 2)}\n`,
+  'utf8'
+);
+
+for (const file of APP_FILES) {
+  const from = path.join(ROOT, file);
+  if (!fs.existsSync(from)) fail(`${file} fehlt.`);
+  fs.copyFileSync(from, path.join(appDir, file));
+}
+for (const dir of APP_DIRS) {
+  const from = path.join(ROOT, dir);
+  if (!fs.existsSync(from)) fail(`${dir}/ fehlt.`);
+  fs.cpSync(from, path.join(appDir, dir), { recursive: true });
+}
+
+// Marker: main.js erkennt daran den Portable-Betrieb und legt "Daten" an.
+fs.writeFileSync(
+  path.join(OUT, 'portable.flag'),
+  'Schneelandschaft Portable\n',
+  'utf8'
+);
+
+// Versionsstempel: Der GitHub-Launcher vergleicht diese Datei mit der
+// neuesten Release-Version und entscheidet, ob ein Update noetig ist.
+fs.writeFileSync(
+  path.join(OUT, 'version.txt'),
+  `${sourcePkg.version}\n`,
+  'utf8'
+);
+fs.writeFileSync(
+  path.join(DIST, 'version.txt'),
+  `${sourcePkg.version}\n`,
+  'utf8'
+);
+
+fs.writeFileSync(
+  path.join(OUT, 'LIESMICH.txt'),
+  `\ufeffSchneelandschaft - portable Version
+=======================================
+
+Start: Doppelklick auf "Schneelandschaft.exe".
+
+Es wird nichts installiert. Der komplette Ordner kann auf einen USB-Stick
+kopiert oder als ZIP weitergegeben werden. Benoetigt Windows 10/11 (64 Bit).
+
+Einstellungen und Logfile liegen im Unterordner "Daten" neben der EXE.
+Zum Entfernen genuegt es, den kompletten Ordner zu loeschen.
+
+Hinweis: Die EXE ist nicht digital signiert. Windows SmartScreen kann beim
+ersten Start warnen: "Weitere Informationen" -> "Trotzdem ausfuehren".
+
+Autostart ist im Portable-Modus deaktiviert, weil der Pfad sonst auf den
+jeweiligen Datentraeger zeigen wuerde. Die App startet nach dem Einstecken
+einfach per Doppelklick.
+
+Automatische Updates: Dafuer auf der GitHub-Release-Seite die Datei
+"Schneelandschaft.cmd" herunterladen und starten. Sie installiert die App
+nach %LOCALAPPDATA%\Schneelandschaft, prueft bei jedem Start auf eine neue
+Version und behaelt den Ordner "Daten" bei Updates bei.
+
+Tastenkuerzel:
+  Strg+Alt+S  Schneefall ein/aus
+  Strg+Alt+Q  Beenden
+
+Das Overlay ist durchklickbar; das Tray-Symbol (Schneeflocke) oeffnet das Menue.
+`,
+  'utf8'
+);
+
+const folderSize = dirSize(OUT);
+console.log(`  Ordner: ${OUT}`);
+console.log(`  Groesse: ${formatMb(folderSize)}`);
+
+const skipZip = process.argv.includes('--no-zip');
+if (!skipZip) {
+  console.log('  packe ZIP (kann etwas dauern) ...');
+  fs.rmSync(ZIP, { force: true });
+  const result = spawnSync(
+    'powershell.exe',
+    [
+      '-NoLogo',
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-Command',
+      `Compress-Archive -LiteralPath ${psQuote(OUT)} -DestinationPath ${psQuote(ZIP)} -CompressionLevel Optimal -Force`,
+    ],
+    { stdio: 'inherit' }
+  );
+
+  if (result.status === 0 && fs.existsSync(ZIP)) {
+    console.log(`  ZIP: ${ZIP}`);
+    console.log(`  ZIP-Groesse: ${formatMb(fs.statSync(ZIP).size)}`);
+  } else {
+    console.warn(
+      '  Warnung: ZIP konnte nicht erstellt werden. Der portable Ordner ist trotzdem fertig.'
+    );
+  }
+}
+
+console.log('\nFertig. Zum Starten "Schneelandschaft.exe" doppelklicken.\n');

@@ -1,0 +1,516 @@
+'use strict';
+
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  Tray,
+  globalShortcut,
+  ipcMain,
+  nativeImage,
+  protocol,
+  screen,
+} = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { snowflakeIcon } = require('./icon');
+const { WindowWatcher } = require('./windows-watcher');
+
+// ---------------------------------------------------------------------------
+// Portable-Betrieb
+//
+// Liegt neben der EXE eine Datei "portable.flag", bleiben Einstellungen und
+// Log im Unterordner "Daten". Damit laesst sich der komplette Ordner auf einen
+// USB-Stick kopieren und auf jedem Windows-Rechner ohne Installation starten.
+// ---------------------------------------------------------------------------
+
+const PORTABLE_FLAG = 'portable.flag';
+const portableExeDir = path.dirname(process.execPath);
+const portableMode =
+  app.isPackaged && fs.existsSync(path.join(portableExeDir, PORTABLE_FLAG));
+const portableDataDir = portableMode ? path.join(portableExeDir, 'Daten') : null;
+
+if (portableMode) {
+  try {
+    fs.mkdirSync(portableDataDir, { recursive: true });
+    app.setPath('userData', portableDataDir);
+  } catch {
+    // Schreibgeschuetzter Datentraeger (z. B. CD): Dann nutzt die App wie
+    // gewohnt den Benutzerordner, bleibt aber ansonsten voll funktionsfaehig.
+  }
+}
+
+// Eigene, "sichere" URL fuer den Renderer. Damit funktionieren ES-Module
+// (bei file:// blockiert Chromium den Import).
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'schnee',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+  },
+]);
+
+// Die Simulation soll auch dann weiterlaufen, wenn das Overlay fuer ein
+// Vollbild-Programm ausgeblendet ist. Ohne diese Schalter friert Chromium
+// Timer und Animationen in versteckten oder verdeckten Fenstern ein.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+function registerAppProtocol() {
+  const srcDir = path.resolve(__dirname, 'src');
+  protocol.handle('schnee', (request) => {
+    try {
+      const url = new URL(request.url);
+      const relative = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+      const filePath = path.resolve(srcDir, relative);
+      if (filePath !== srcDir && !filePath.startsWith(srcDir + path.sep)) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      const data = fs.readFileSync(filePath);
+      const type = MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+      return new Response(data, { headers: { 'content-type': type } });
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
+  });
+}
+
+const DEFAULT_SETTINGS = {
+  enabled: true,
+  intensity: 1,
+  effects: {
+    animals: true,
+    santa: true,
+    snowman: true,
+    tree: true,
+    plow: true,
+    wind: true,
+  },
+  sky: {
+    moon: true,
+    stars: true,
+    frost: true,
+    haze: true,
+  },
+  startWithWindows: false,
+};
+
+let win = null;
+let tray = null;
+let watcher = null;
+let settings = { ...DEFAULT_SETTINGS };
+let lastRects = null;
+let fullscreenActive = false;
+let quitting = false;
+
+// ---------------------------------------------------------------------------
+// Einstellungen
+// ---------------------------------------------------------------------------
+
+function settingsPath() {
+  return path.join(app.getPath('userData'), 'settings.json');
+}
+
+function logPath() {
+  return path.join(app.getPath('userData'), 'schnee.log');
+}
+
+function log(message) {
+  try {
+    const line = `[${new Date().toISOString()}] ${message}\n`;
+    fs.appendFileSync(logPath(), line);
+  } catch {
+    /* Log ist optional */
+  }
+}
+
+function mergeSettings(base, patch) {
+  const merged = { ...base, ...(patch || {}) };
+  merged.effects = { ...base.effects, ...((patch && patch.effects) || {}) };
+  merged.sky = { ...base.sky, ...((patch && patch.sky) || {}) };
+  merged.intensity = Number(merged.intensity) || 1;
+  merged.enabled = merged.enabled !== false;
+  merged.startWithWindows = portableMode ? false : !!merged.startWithWindows;
+  return merged;
+}
+
+function loadSettings() {
+  try {
+    const raw = fs.readFileSync(settingsPath(), 'utf8');
+    return mergeSettings(DEFAULT_SETTINGS, JSON.parse(raw));
+  } catch {
+    return mergeSettings(DEFAULT_SETTINGS, {});
+  }
+}
+
+function saveSettings() {
+  try {
+    fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
+    fs.writeFileSync(settingsPath(), JSON.stringify(settings, null, 2), 'utf8');
+  } catch (err) {
+    log(`Einstellungen konnten nicht gespeichert werden: ${err.message}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Overlay-Fenster
+// ---------------------------------------------------------------------------
+
+function displayBounds() {
+  const display = screen.getPrimaryDisplay();
+  const b = display.bounds;
+  return { x: b.x, y: b.y, width: b.width, height: b.height };
+}
+
+function createOverlay() {
+  const bounds = displayBounds();
+
+  win = new BrowserWindow({
+    ...bounds,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    roundedCorners: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    focusable: false,
+    show: false,
+    alwaysOnTop: true,
+    acceptFirstMouse: true,
+    title: 'Schneelandschaft',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      backgroundThrottling: false,
+      spellcheck: false,
+    },
+  });
+
+  // Windows begrenzt transparente Fenster beim Erzeugen auf den Arbeitsbereich
+  // (also ohne Taskleiste). Nach dem Erzeugen laesst sich die volle Groesse
+  // setzen, damit der Schnee auch auf der Taskleiste liegen bleibt.
+  win.setBounds(bounds, false);
+
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setIgnoreMouseEvents(true);
+
+  win.once('ready-to-show', () => {
+    if (settings.enabled && !fullscreenActive) win.showInactive();
+    sendSettings();
+    if (lastRects) sendRects(lastRects);
+  });
+
+  win.webContents.on('did-finish-load', () => {
+    sendSettings();
+    if (lastRects) sendRects(lastRects);
+  });
+
+  // Warnungen und Fehler aus dem Renderer landen im Log (neue Event-API).
+  win.webContents.on('console-message', (details) => {
+    const severity = details && details.level;
+    const text = details && details.message;
+    if (severity === 'error' || severity === 'warning') {
+      log(`Renderer ${severity}: ${text}`);
+    }
+  });
+
+  win.webContents.on('render-process-gone', (_event, details) => {
+    log(`Renderer beendet: ${details.reason}`);
+  });
+
+  win.on('closed', () => {
+    win = null;
+  });
+
+  win.loadURL('schnee://app/index.html');
+}
+
+function sendSettings() {
+  if (win && !win.isDestroyed()) {
+    win.webContents.send('settings:changed', settings);
+  }
+}
+
+function sendRects(payload) {
+  if (win && !win.isDestroyed()) {
+    win.webContents.send('windows:rects', payload);
+  }
+}
+
+function applyVisibility() {
+  if (!win || win.isDestroyed()) return;
+  if (settings.enabled && !fullscreenActive) {
+    win.showInactive();
+    win.setAlwaysOnTop(true, 'screen-saver');
+  } else {
+    win.hide();
+  }
+}
+
+/**
+ * Ein Vollbild-Programm im Vordergrund bekommt den ganzen Bildschirm:
+ * Das Overlay wird ausgeblendet, die Simulation laeuft aber weiter
+ * (backgroundThrottling ist deaktiviert).
+ */
+function applyFullscreen() {
+  if (!win || win.isDestroyed()) return;
+  if (fullscreenActive) {
+    win.hide();
+    log('Vollbild erkannt - Overlay ausgeblendet.');
+    return;
+  }
+
+  log('Vollbild beendet - Overlay wieder sichtbar.');
+  if (settings.enabled) {
+    win.showInactive();
+    win.setAlwaysOnTop(true, 'screen-saver');
+  }
+}
+
+function applyLoginItem() {
+  // Portable Instanzen werden nicht in den Windows-Autostart eingetragen:
+  // Der Pfad zeigt sonst auf den USB-Stick oder einen anderen Rechner.
+  if (portableMode) return;
+  try {
+    if (app.isPackaged) {
+      app.setLoginItemSettings({ openAtLogin: !!settings.startWithWindows });
+    } else {
+      app.setLoginItemSettings({
+        openAtLogin: !!settings.startWithWindows,
+        path: process.execPath,
+        args: [path.resolve(__dirname)],
+      });
+    }
+  } catch (err) {
+    log(`Autostart konnte nicht gesetzt werden: ${err.message}`);
+  }
+}
+
+function updateSettings(patch) {
+  settings = mergeSettings(settings, patch);
+  saveSettings();
+  sendSettings();
+  applyVisibility();
+  applyLoginItem();
+  buildTrayMenu();
+}
+
+// ---------------------------------------------------------------------------
+// Tray
+// ---------------------------------------------------------------------------
+
+function effectItem(key, label) {
+  return {
+    label,
+    type: 'checkbox',
+    checked: !!settings.effects[key],
+    click: (item) => updateSettings({ effects: { [key]: item.checked } }),
+  };
+}
+
+function skyItem(key, label) {
+  return {
+    label,
+    type: 'checkbox',
+    checked: !!settings.sky[key],
+    click: (item) => updateSettings({ sky: { [key]: item.checked } }),
+  };
+}
+
+function buildTrayMenu() {
+  if (!tray) return;
+
+  const intensityItem = (value, label) => ({
+    label,
+    type: 'radio',
+    checked: Math.abs(settings.intensity - value) < 0.01,
+    click: () => updateSettings({ intensity: value }),
+  });
+
+  const template = [
+    {
+      label: 'Schneefall',
+      type: 'checkbox',
+      checked: !!settings.enabled,
+      click: (item) => updateSettings({ enabled: item.checked }),
+    },
+    { type: 'separator' },
+    {
+      label: 'Intensität',
+      submenu: [
+        intensityItem(0.6, 'Leicht'),
+        intensityItem(1, 'Normal'),
+        intensityItem(1.7, 'Stark'),
+        intensityItem(2.6, 'Schneesturm'),
+      ],
+    },
+    {
+      label: 'Effekte',
+      submenu: [
+        effectItem('animals', 'Tiere mit Fußspuren'),
+        effectItem('santa', 'Weihnachtsmann mit Schlitten'),
+        effectItem('snowman', 'Kinder bauen Schneemann'),
+        effectItem('tree', 'Tannenbaum mit Geschenken'),
+        effectItem('plow', 'Schneepflug'),
+        effectItem('wind', 'Windböen'),
+      ],
+    },
+    {
+      label: 'Himmel & Frost',
+      submenu: [
+        skyItem('moon', 'Mond'),
+        skyItem('stars', 'Sterne'),
+        skyItem('frost', 'Frost in den Ecken'),
+        skyItem('haze', 'Dunst am Boden'),
+      ],
+    },
+  ];
+
+  if (portableMode) {
+    template.push(
+      { type: 'separator' },
+      {
+        label: 'Portable: Daten liegen im Ordner "Daten"',
+        enabled: false,
+      }
+    );
+  } else {
+    template.push(
+      { type: 'separator' },
+      {
+        label: 'Mit Windows starten',
+        type: 'checkbox',
+        checked: !!settings.startWithWindows,
+        click: (item) => updateSettings({ startWithWindows: item.checked }),
+      }
+    );
+  }
+
+  template.push(
+    { type: 'separator' },
+    {
+      label: 'Beenden',
+      click: () => {
+        quitting = true;
+        app.quit();
+      },
+    }
+  );
+
+  tray.setContextMenu(Menu.buildFromTemplate(template));
+}
+
+function createTray() {
+  const image = nativeImage.createFromBuffer(snowflakeIcon(32));
+  tray = new Tray(image);
+  tray.setToolTip(
+    portableMode ? 'Schneelandschaft (portable)' : 'Schneelandschaft'
+  );
+  tray.on('double-click', () => updateSettings({ enabled: !settings.enabled }));
+  buildTrayMenu();
+}
+
+// ---------------------------------------------------------------------------
+// Start
+// ---------------------------------------------------------------------------
+
+ipcMain.handle('settings:get', () => settings);
+ipcMain.on('renderer:ready', () => {
+  sendSettings();
+  if (lastRects) sendRects(lastRects);
+});
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (win && !win.isDestroyed() && settings.enabled && !fullscreenActive) {
+      win.showInactive();
+      win.setAlwaysOnTop(true, 'screen-saver');
+    }
+  });
+
+  app.whenReady().then(() => {
+    app.setAppUserModelId('de.schneelandschaft.overlay');
+    settings = loadSettings();
+    if (!fs.existsSync(settingsPath())) saveSettings();
+
+    registerAppProtocol();
+    createOverlay();
+    createTray();
+
+    watcher = new WindowWatcher({ intervalMs: 1200 });
+    watcher.on('rects', (payload) => {
+      lastRects = payload;
+
+      const nowFullscreen = !!payload.fullscreen;
+      if (nowFullscreen !== fullscreenActive) {
+        fullscreenActive = nowFullscreen;
+        applyFullscreen();
+      }
+
+      // Im Vollbild nichts an den versteckten Renderer schicken; beim
+      // Verlassen wird der aktuelle Stand nachgeliefert.
+      if (!fullscreenActive) sendRects(payload);
+    });
+    watcher.on('error', (err) => log(`Fenster-Erkennung: ${err.message}`));
+    watcher.start();
+
+    try {
+      globalShortcut.register('Control+Alt+S', () => {
+        updateSettings({ enabled: !settings.enabled });
+      });
+      globalShortcut.register('Control+Alt+Q', () => {
+        quitting = true;
+        app.quit();
+      });
+    } catch (err) {
+      log(`Tastenkürzel: ${err.message}`);
+    }
+
+    const replaceOverlay = () => {
+      if (!win || win.isDestroyed()) return;
+      win.setBounds(displayBounds());
+      if (lastRects) sendRects(lastRects);
+    };
+    screen.on('display-metrics-changed', replaceOverlay);
+    screen.on('display-added', replaceOverlay);
+    screen.on('display-removed', replaceOverlay);
+
+    log(
+      portableMode
+        ? 'Schneelandschaft gestartet (portable).'
+        : 'Schneelandschaft gestartet.'
+    );
+  });
+
+  app.on('before-quit', () => {
+    quitting = true;
+    if (watcher) watcher.stop();
+    globalShortcut.unregisterAll();
+  });
+
+  app.on('window-all-closed', () => {
+    if (!quitting) app.quit();
+  });
+}
