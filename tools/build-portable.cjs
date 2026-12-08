@@ -18,15 +18,18 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const OUT = path.join(DIST, 'Schneelandschaft-portable');
 const ZIP = path.join(DIST, 'Schneelandschaft-portable.zip');
+const APP_ZIP = path.join(DIST, 'Schneelandschaft-app.zip');
+const MANIFEST = path.join(DIST, 'manifest.json');
 const ELECTRON_DIST = path.join(ROOT, 'node_modules', 'electron', 'dist');
 
-const APP_FILES = ['main.js', 'preload.js', 'icon.js', 'windows-watcher.js'];
+const APP_FILES = ['main.js', 'preload.js', 'updater.js', 'icon.js', 'windows-watcher.js'];
 const APP_DIRS = ['src', 'scripts'];
 
 function fail(message) {
@@ -46,6 +49,42 @@ function dirSize(dir) {
     else if (entry.isFile()) total += fs.statSync(full).size;
   }
   return total;
+}
+
+function sha256File(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function listRelativeFiles(dir, base = dir, result = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      listRelativeFiles(full, base, result);
+    } else if (entry.isFile()) {
+      result.push(path.relative(base, full).replace(/\\/g, '/'));
+    }
+  }
+  return result.sort();
+}
+
+function compressFolder(sourceDir, zipPath) {
+  fs.rmSync(zipPath, { force: true });
+  const result = spawnSync(
+    'powershell.exe',
+    [
+      '-NoLogo',
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-Command',
+      `Compress-Archive -Path ${psQuote(path.join(sourceDir, '*'))} -DestinationPath ${psQuote(zipPath)} -CompressionLevel Optimal -Force`,
+    ],
+    { stdio: 'inherit' }
+  );
+  if (result.status !== 0 || !fs.existsSync(zipPath)) {
+    fail('App-Update-Paket konnte nicht erstellt werden.');
+  }
 }
 
 function psQuote(value) {
@@ -125,6 +164,48 @@ fs.writeFileSync(
   path.join(DIST, 'version.txt'),
   `${sourcePkg.version}\n`,
   'utf8'
+);
+
+// ---------------------------------------------------------------------------
+// Kleines App-Update-Paket + Manifest mit SHA-256-Pruefsummen.
+// Die grosse ZIP (mit Electron) wird nur fuer die Erstinstallation gebraucht.
+// Spaetere Updates laden nur dieses kleine Paket und schreiben ausschliesslich
+// Dateien, deren Pruefsumme sich geaendert hat.
+// ---------------------------------------------------------------------------
+console.log('  erstelle App-Update-Paket ...');
+compressFolder(appDir, APP_ZIP);
+
+const manifest = {
+  version: sourcePkg.version,
+  releasedAt: new Date().toISOString(),
+  archive: {
+    name: path.basename(APP_ZIP),
+    sha256: sha256File(APP_ZIP),
+    size: fs.statSync(APP_ZIP).size,
+  },
+  files: {},
+};
+for (const relative of listRelativeFiles(appDir)) {
+  manifest.files[relative] = sha256File(path.join(appDir, relative));
+}
+fs.writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+
+// Startzustand: Damit kann ein spaeteres Update Dateien erkennen, die im
+// neuen Release nicht mehr vorkommen. Die Datei selbst ist nicht Teil des
+// Manifests und wird bei Updates nicht angetastet.
+const initialState = {
+  version: sourcePkg.version,
+  files: Object.keys(manifest.files).sort(),
+  updatedAt: new Date().toISOString(),
+};
+fs.writeFileSync(
+  path.join(appDir, 'update-state.json'),
+  `${JSON.stringify(initialState, null, 2)}\n`,
+  'utf8'
+);
+console.log(
+  `  App-Paket: ${(manifest.archive.size / 1024).toFixed(0)} KB ` +
+    `(${Object.keys(manifest.files).length} Dateien)`
 );
 
 fs.writeFileSync(

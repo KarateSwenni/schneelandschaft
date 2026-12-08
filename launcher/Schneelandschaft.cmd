@@ -7,9 +7,10 @@ if errorlevel 1 pause
 exit /b 0
 #__PS_START__
 # Schneelandschaft Launcher
-# Laedt die neueste Version von GitHub, installiert sie nach
-# %LOCALAPPDATA%\Schneelandschaft und startet die App. Einstellungen und Log
-# im Unterordner "Daten" bleiben bei Updates erhalten.
+# Installiert die App beim ersten Start nach %LOCALAPPDATA%\Schneelandschaft
+# und startet sie danach direkt. Updates prueft die App selbst - einmal beim
+# Start (zeitlich entzerrt) und auf Klick im Tray-Menue. So fragen in einem
+# Rechnerverbund nicht alle Instanzen gleichzeitig GitHub ab.
 # Diese Datei ist absichtlich reines ASCII.
 
 $ErrorActionPreference = 'Stop'
@@ -20,13 +21,12 @@ $Repo = 'KarateSwenni/schneelandschaft'
 $Root = Join-Path $env:LOCALAPPDATA 'Schneelandschaft'
 $App = Join-Path $Root 'app'
 $Exe = Join-Path $App 'Schneelandschaft.exe'
-$VersionFile = Join-Path $App 'version.txt'
+$Updater = Join-Path $App 'updater.js'
 $Log = Join-Path $Root 'launcher.log'
 $Base = "https://github.com/$Repo/releases/latest/download"
-$VersionUrl = "$Base/version.txt"
 $ZipUrl = "$Base/Schneelandschaft.zip"
 
-$TmpRoot = Join-Path $env:TEMP ('schneelandschaft-update-' + [guid]::NewGuid().ToString('N'))
+$TmpRoot = Join-Path $env:TEMP ('schneelandschaft-install-' + [guid]::NewGuid().ToString('N'))
 $TmpZip = Join-Path $TmpRoot 'Schneelandschaft.zip'
 $TmpExtract = Join-Path $TmpRoot 'extract'
 $TmpApp = Join-Path $TmpExtract 'Schneelandschaft-portable'
@@ -56,98 +56,63 @@ function Show-Error($Message) {
   }
 }
 
-function Get-RemoteVersion {
-  try {
-    $content = (Invoke-WebRequest -UseBasicParsing -Uri $VersionUrl -TimeoutSec 8).Content
-    return ($content -as [string]).Trim()
-  } catch {
-    return $null
-  }
-}
-
-function Get-LocalVersion {
-  if (Test-Path -LiteralPath $VersionFile) {
-    return ((Get-Content -LiteralPath $VersionFile -Raw).Trim())
-  }
-  return ''
+function Start-App {
+  Start-Process -FilePath $Exe -WorkingDirectory $App
 }
 
 try {
   New-Item -ItemType Directory -Force -Path $Root | Out-Null
   Write-Log 'Launcher gestartet.'
 
-  $running = Get-Process -Name 'Schneelandschaft' -ErrorAction SilentlyContinue
-  if ($running -and (Test-Path -LiteralPath $Exe)) {
-    Write-Log 'App laeuft bereits - oeffne vorhandene Instanz.'
-    Start-Process -FilePath $Exe
+  # Erstinstallation oder eine alte Version ohne Updater-Modul.
+  $needsInstall = (-not (Test-Path -LiteralPath $Exe)) -or (-not (Test-Path -LiteralPath $Updater))
+
+  if (-not $needsInstall) {
+    $running = Get-Process -Name 'Schneelandschaft' -ErrorAction SilentlyContinue
+    if ($running) {
+      Write-Log 'App laeuft bereits - oeffne vorhandene Instanz.'
+    }
+    Start-App
     exit 0
   }
 
-  $remote = Get-RemoteVersion
-  $local = Get-LocalVersion
-  $needsUpdate = -not (Test-Path -LiteralPath $Exe)
+  Write-Host ''
+  Write-Host '  Schneelandschaft wird einmalig von GitHub installiert ...'
+  Write-Host ''
+  Write-Log 'Erstinstallation wird geladen.'
 
-  if (-not $needsUpdate -and $remote) {
-    try {
-      $needsUpdate = ([version]$remote -gt [version]$local)
-    } catch {
-      $needsUpdate = $remote -ne $local
-    }
+  New-Item -ItemType Directory -Force -Path $TmpRoot | Out-Null
+  Invoke-WebRequest -UseBasicParsing -Uri $ZipUrl -OutFile $TmpZip -TimeoutSec 600
+
+  # "Expand-Archive -Force" scheitert unter Windows PowerShell 5.1 an einer
+  # fehlenden .NET-Ueberladung. Das Zielverzeichnis ist immer neu, daher
+  # reicht hier die einfache Zwei-Argument-Variante.
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [System.IO.Compression.ZipFile]::ExtractToDirectory($TmpZip, $TmpExtract)
+
+  if (-not (Test-Path -LiteralPath (Join-Path $TmpApp 'Schneelandschaft.exe'))) {
+    throw 'Das heruntergeladene Paket ist unvollstaendig.'
   }
 
-  if ($needsUpdate) {
-    if (-not $remote) {
-      if (Test-Path -LiteralPath $Exe) {
-        Write-Log 'GitHub nicht erreichbar - starte vorhandene Version.'
-        Start-Process -FilePath $Exe -WorkingDirectory $App
-        exit 0
-      }
-      Show-Error 'Die Schneelandschaft konnte nicht von GitHub geladen werden. Bitte die Internetverbindung pruefen.'
-      exit 1
-    }
+  New-Item -ItemType Directory -Force -Path $App | Out-Null
+  Write-Host '  Installiere ...'
 
-    Write-Host ''
-    Write-Host '  Schneelandschaft wird von GitHub geladen ...'
-    Write-Host "  Version $remote"
-    Write-Host ''
-    Write-Log "Lade Version $remote ..."
-
-    New-Item -ItemType Directory -Force -Path $TmpRoot | Out-Null
-    Invoke-WebRequest -UseBasicParsing -Uri $ZipUrl -OutFile $TmpZip -TimeoutSec 600
-    Expand-Archive -LiteralPath $TmpZip -DestinationPath $TmpExtract -Force
-
-    if (-not (Test-Path -LiteralPath (Join-Path $TmpApp 'Schneelandschaft.exe'))) {
-      throw 'Das heruntergeladene Paket ist unvollstaendig.'
-    }
-
-    New-Item -ItemType Directory -Force -Path $App | Out-Null
-    Write-Host '  Installiere ...'
-
-    # /MIR spiegelt die neue Version, /XD Daten schuetzt Einstellungen und Log.
-    $robocopyArgs = '"{0}" "{1}" /MIR /XD Daten /NFL /NDL /NJH /NJS /R:2 /W:2' -f $TmpApp, $App
-    $copy = Start-Process -FilePath 'robocopy.exe' -ArgumentList $robocopyArgs -Wait -PassThru -WindowStyle Hidden
-    if ($copy.ExitCode -ge 8) {
-      throw ('Kopieren fehlgeschlagen (robocopy ' + $copy.ExitCode + ').')
-    }
-
-    Set-Content -LiteralPath $VersionFile -Value $remote -Encoding ASCII
-    Write-Log "Version $remote installiert."
-    Write-Host '  Fertig.'
-  } else {
-    Write-Log ("Version {0} ist aktuell." -f $local)
+  # /MIR spiegelt die neue Version, /XD Daten schuetzt Einstellungen und Log.
+  $robocopyArgs = '\"{0}\" \"{1}\" /MIR /XD Daten /NFL /NDL /NJH /NJS /R:2 /W:2' -f $TmpApp, $App
+  $copy = Start-Process -FilePath 'robocopy.exe' -ArgumentList $robocopyArgs -Wait -PassThru -WindowStyle Hidden
+  if ($copy.ExitCode -ge 8) {
+    throw ('Kopieren fehlgeschlagen (robocopy ' + $copy.ExitCode + ').')
   }
 
-  if (-not (Test-Path -LiteralPath $Exe)) {
-    throw 'Schneelandschaft.exe fehlt nach der Installation.'
-  }
-
-  Start-Process -FilePath $Exe -WorkingDirectory $App
+  Write-Log 'Installation abgeschlossen.'
+  Write-Host '  Fertig.'
+  Start-App
   exit 0
 } catch {
   Write-Log ('FEHLER: ' + $_.Exception.Message)
   if (Test-Path -LiteralPath $Exe) {
     Write-Log 'Starte vorhandene Version trotz Fehler.'
-    Start-Process -FilePath $Exe -WorkingDirectory $App
+    Start-App
     exit 0
   }
   Show-Error ('Start fehlgeschlagen: ' + $_.Exception.Message)

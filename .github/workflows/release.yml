@@ -49,11 +49,15 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item -LiteralPath 'dist/Schneelandschaft-portable.zip' -Destination 'dist/Schneelandschaft.zip' -Force
-          if (-not (Test-Path -LiteralPath 'dist/version.txt')) {
-            throw 'dist/version.txt fehlt.'
-          }
-          if (-not (Test-Path -LiteralPath 'launcher/Schneelandschaft.cmd')) {
-            throw 'launcher/Schneelandschaft.cmd fehlt.'
+          foreach ($file in @(
+            'dist/version.txt',
+            'dist/manifest.json',
+            'dist/Schneelandschaft-app.zip',
+            'launcher/Schneelandschaft.cmd'
+          )) {
+            if (-not (Test-Path -LiteralPath $file)) {
+              throw "$file fehlt."
+            }
           }
 
       - name: Release veroeffentlichen
@@ -70,6 +74,8 @@ jobs:
 
           $assets = @(
             'dist/Schneelandschaft.zip',
+            'dist/Schneelandschaft-app.zip',
+            'dist/manifest.json',
             'dist/version.txt',
             'launcher/Schneelandschaft.cmd'
           )
@@ -82,7 +88,7 @@ jobs:
           } else {
             gh release create $tag @assets `
               --title "Schneelandschaft $version" `
-              --notes "Automatischer Windows-Build mit Electron. Enthaelt die portable App (Schneelandschaft.zip), die Versionsdatei und den Update-Launcher Schneelandschaft.cmd."
+              --notes "Automatischer Windows-Build mit Electron. Enthaelt die portable App fuer die Erstinstallation (Schneelandschaft.zip), das kleine App-Update-Paket (Schneelandschaft-app.zip), das SHA-256-Manifest, die Versionsdatei und den Update-Launcher Schneelandschaft.cmd."
             if ($LASTEXITCODE -ne 0) { throw 'Release konnte nicht erstellt werden.' }
           }
 

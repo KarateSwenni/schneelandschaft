@@ -82,13 +82,14 @@ Tray-Symbol jederzeit ausschalten.
 
 2. Doppelklick auf die Datei – fertig.
 
-Der Launcher holt sich die neueste Version **inklusive Electron-Laufzeit**
+Der Launcher installiert die App **inklusive Electron-Laufzeit** einmalig
 direkt vom GitHub-Repo. Es müssen weder Node.js noch npm oder Electron
 installiert werden, und es sind keine Administratorrechte nötig.
 
 - Installationsordner: `%LOCALAPPDATA%\Schneelandschaft\app`
-- Bei jedem Start wird die neueste Release-Version geprüft und bei Bedarf
-  automatisch heruntergeladen und installiert.
+- Updates prüft die App selbst: einmal beim Start (bewusst zeitlich
+  versetzt) und auf Klick im Tray-Menü unter **Nach Updates suchen**.
+  Es gibt keine periodischen Prüfungen im laufenden Betrieb.
 - Einstellungen und Log bleiben bei Updates im Ordner `Daten` erhalten.
 - Löschen genügt zum Deinstallieren: Ordner `%LOCALAPPDATA%\Schneelandschaft`
   entfernen.
@@ -129,10 +130,12 @@ einmalig Node.js benötigt):
 npm run portable
 ```
 
-Das erzeugt `dist/Schneelandschaft-portable/` (rund 360 MB) und
-`dist/Schneelandschaft-portable.zip`. Ordner kopieren bzw. ZIP entpacken und
-`Schneelandschaft.exe` doppelklicken – es müssen weder Node.js noch Electron
-installiert werden, Administratorrechte sind nicht nötig.
+Das erzeugt `dist/Schneelandschaft-portable/` (rund 360 MB),
+`dist/Schneelandschaft-portable.zip` sowie das kleine App-Paket
+`dist/Schneelandschaft-app.zip` mit `dist/manifest.json` für Updates.
+Ordner kopieren bzw. ZIP entpacken und `Schneelandschaft.exe` doppelklicken –
+es müssen weder Node.js noch Electron installiert werden, Administratorrechte
+sind nicht nötig.
 
 - Geeignet für **Windows 10/11 (64 Bit)**.
 - Einstellungen und Log liegen im Unterordner `Daten` neben der EXE. Der
@@ -144,6 +147,28 @@ installiert werden, Administratorrechte sind nicht nötig.
 - Das ZIP vor dem Start entpacken; Windows kann die App nicht direkt aus dem
   ZIP heraus starten.
 
+## Updates
+
+Die App prüft nur in zwei Fällen auf eine neue Version:
+
+- **einmal beim Programmstart** – um 5 bis 25 Sekunden verzögert, damit in
+  einem Rechnerverbund nicht alle PCs gleichzeitig anfragen,
+- wenn im Tray-Menü **Nach Updates suchen** angeklickt wird.
+
+Es gibt **keinen Update-Timer im laufenden Betrieb**. Das Release enthält ein
+kleines `manifest.json` mit SHA-256-Prüfsummen für jede Datei. Nur wenn die
+Version abweicht, wird das kleine App-Paket `Schneelandschaft-app.zip` geladen
+(ohne Electron, nur wenige hundert KB). Geschrieben werden ausschließlich
+Dateien, deren Prüfsumme sich geändert hat; Dateien, die im neuen Release
+fehlen, werden entfernt. Die große Electron-Laufzeit wird nur bei der
+Erstinstallation geladen.
+
+Das hält die Netzlast in Rechnerverbünden klein: Statt vieler voller
+360-MB-Downloads gibt es pro PC eine kleine Manifest-Anfrage und – nur bei
+einem echten Update – ein kleines App-Paket. Nach einem Update fragt die App,
+ob sie neu starten soll; beim Update direkt nach dem Start startet sie einmal
+selbst neu.
+
 ## Bedienung
 
 Rechtsklick auf das Schneeflocken-Symbol im Infobereich der Taskleiste:
@@ -154,6 +179,7 @@ Rechtsklick auf das Schneeflocken-Symbol im Infobereich der Taskleiste:
 | **Intensität** | Leicht, Normal, Stark, Schneesturm |
 | **Effekte** | Tiere (inkl. Rentierherden, Schneeeule und Eisbären-Familie), Weihnachtsmann, Schneemann, Tannenbaum, Schneepflug, Windböen einzeln schalten |
 | **Himmel & Frost** | Mond, Sterne, Frost-Ecken, Bodendunst |
+| **Nach Updates suchen** | Prüft GitHub und installiert nur geänderte Dateien |
 | **Mit Windows starten** | Autostart ein/aus (entfällt in der Portable-Version) |
 | **Beenden** | Overlay schließen |
 
@@ -301,6 +327,7 @@ Start.cmd               startet das Overlay lokal ohne Node.js
 launcher/
   Schneelandschaft.cmd  Download-/Update-Launcher für Endnutzer
 main.js                 Electron-Hauptprozess (Overlay, Tray, Autostart)
+updater.js              Update-Prüfung, SHA-256-Manifest, nur geänderte Dateien
 preload.js              schmale IPC-Brücke
 icon.js                 erzeugt das Tray-Icon zur Laufzeit (PNG)
 windows-watcher.js      startet/hält den PowerShell-Fenster-Scanner
@@ -319,6 +346,7 @@ src/js/actors/          Fuchs, Hase, Yeti mit Lichterkette, Schneeeule,
 src/js/draw.js          Zeichenhelfer
 src/js/sprites.js       vorgerenderte Flocken und Frost
 tools/smoke.mjs         Simulationstest ohne Fenster
+tools/update-test.mjs   Test der Update-Prüfung mit lokalem Release-Server
 tools/preview.cjs       Screenshot-/Vorschauwerkzeug
 tools/watch-test.cjs    Test der Fenster-Erkennung
 ```
@@ -371,6 +399,12 @@ Tannenbaum-Szene wird separat durchgespielt: Aufstellen rechts unten,
 gemeinsames Schmücken mit allen Kugeln, Stern auf der Spitze, spielende Kinder
 und sechs unterschiedlich große Geschenke unter dem Baum.
 
+Zusätzlich prüft `tools/update-test.mjs` die Update-Mechanik mit einem lokalen
+Release-Server: neue/geänderte/entfernte Dateien, unveränderte Dateien bleiben
+unangetastet, `package.json` und `version.txt` bekommen die neue Version, eine
+bereits aktuelle Version lädt nur das Manifest, und falsche Prüfsummen oder
+Pfade außerhalb des App-Ordners werden abgelehnt.
+
 ```powershell
 npm run preview
 ```
@@ -390,9 +424,10 @@ Sekunden sichtbar. Die Yeti-Szene liegt als
 Das Repo ist für automatische Releases vorbereitet:
 
 - Push auf `main` → Workflow **Tests** führt `npm test` aus.
-- Tag `v*` → Workflow **Release** testet, baut die portable ZIP und lädt
-  `Schneelandschaft.zip`, `version.txt` und `Schneelandschaft.cmd` als
-  Release-Assets hoch.
+- Tag `v*` → Workflow **Release** testet, baut die portable ZIP und das kleine
+  App-Paket und lädt `Schneelandschaft.zip` (Erstinstallation),
+  `Schneelandschaft-app.zip`, `manifest.json`, `version.txt` und
+  `Schneelandschaft.cmd` als Release-Assets hoch.
 
 Neue Version veröffentlichen:
 
@@ -407,8 +442,8 @@ git push origin v1.2.0
 
 Danach ist die neue Version unter
 <https://github.com/KarateSwenni/schneelandschaft/releases/latest> erreichbar.
-Der Launcher erkennt die neue `version.txt` beim nächsten Start und
-aktualisiert die App automatisch, ohne den Ordner `Daten` anzutasten.
+Beim nächsten Programmstart (oder per Tray-Menü) lädt die App das kleine
+Manifest, schreibt nur geänderte Dateien und lässt den Ordner `Daten` in Ruhe.
 
 Manuell bauen: `npm run portable`. Der Launcher liegt unter
 `launcher/Schneelandschaft.cmd`.

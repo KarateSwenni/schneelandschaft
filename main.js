@@ -3,11 +3,13 @@
 const {
   app,
   BrowserWindow,
+  dialog,
   Menu,
   Tray,
   globalShortcut,
   ipcMain,
   nativeImage,
+  net,
   protocol,
   screen,
 } = require('electron');
@@ -16,6 +18,7 @@ const path = require('node:path');
 
 const { snowflakeIcon } = require('./icon');
 const { WindowWatcher } = require('./windows-watcher');
+const { checkForUpdate } = require('./updater');
 
 // ---------------------------------------------------------------------------
 // Portable-Betrieb
@@ -114,6 +117,9 @@ let settings = { ...DEFAULT_SETTINGS };
 let lastRects = null;
 let fullscreenActive = false;
 let quitting = false;
+let updateBusy = false;
+let updateRestartPending = false;
+let startupUpdateTimer = null;
 
 // ---------------------------------------------------------------------------
 // Einstellungen
@@ -385,6 +391,24 @@ function buildTrayMenu() {
     },
   ];
 
+  template.push(
+    { type: 'separator' },
+    {
+      label: updateBusy ? 'Suche nach Updates ...' : 'Nach Updates suchen',
+      enabled: !updateBusy,
+      click: () => {
+        runUpdateCheck({ interactive: true });
+      },
+    }
+  );
+
+  if (updateRestartPending) {
+    template.push({
+      label: 'Jetzt neu starten (Update)',
+      click: () => restartApp(),
+    });
+  }
+
   if (portableMode) {
     template.push(
       { type: 'separator' },
@@ -417,6 +441,156 @@ function buildTrayMenu() {
   );
 
   tray.setContextMenu(Menu.buildFromTemplate(template));
+}
+
+// ---------------------------------------------------------------------------
+// Updates
+//
+// Es gibt bewusst keine periodischen Pruefungen. Ein Update wird nur beim
+// Programmstart (einmal, zeitlich entzerrt) und auf ausdruecklichen Klick im
+// Tray-Menue gesucht. Das Manifest enthaelt SHA-256-Pruefsummen; herunter-
+// geladen wird nur das kleine App-Paket, geschrieben werden nur geaenderte
+// Dateien.
+// ---------------------------------------------------------------------------
+
+function updateManifestUrl() {
+  const base = process.env.SCHNEE_UPDATE_BASE;
+  if (base) return `${base.replace(/\/+$/, '')}/manifest.json`;
+  return undefined;
+}
+
+function restartApp() {
+  log('Neustart fuer Update ...');
+  quitting = true;
+  if (startupUpdateTimer) {
+    clearTimeout(startupUpdateTimer);
+    startupUpdateTimer = null;
+  }
+  try {
+    if (watcher) watcher.stop();
+  } catch {
+    /* Beim Beenden nicht weiter stoeren. */
+  }
+  try {
+    globalShortcut.unregisterAll();
+  } catch {
+    /* Beim Beenden nicht weiter stoeren. */
+  }
+  try {
+    const args = process.argv
+      .slice(1)
+      .filter((arg) => arg !== '--skip-update');
+    app.relaunch({ args: args.concat('--skip-update') });
+  } catch (err) {
+    log(`Neustart fehlgeschlagen: ${err.message}`);
+  }
+  app.exit(0);
+}
+
+async function runUpdateCheck({ interactive }) {
+  if (updateBusy) return;
+
+  if (!app.isPackaged) {
+    if (interactive) {
+      await dialog.showMessageBox({
+        type: 'info',
+        title: 'Updates',
+        message:
+          'Updates sind nur in der installierten oder portablen Version verfuegbar.',
+        detail: 'Die Entwicklungsversion wird direkt aus dem Projektordner gestartet.',
+        buttons: ['OK'],
+      });
+    }
+    return;
+  }
+
+  updateBusy = true;
+  buildTrayMenu();
+
+  try {
+    const result = await checkForUpdate({
+      appDir: __dirname,
+      currentVersion: app.getVersion(),
+      manifestUrl: updateManifestUrl(),
+      versionFile: path.join(path.dirname(process.execPath), 'version.txt'),
+      // net.fetch nutzt den System-Proxy und die Windows-Zertifikate.
+      fetchImpl: (url, init) => net.fetch(url, init),
+      log,
+    });
+
+    if (result.status === 'current') {
+      if (interactive) {
+        await dialog.showMessageBox({
+          type: 'info',
+          title: 'Schneelandschaft',
+          message: `Version ${result.currentVersion} ist aktuell.`,
+          detail: 'Es ist keine neuere Version verfuegbar.',
+          buttons: ['OK'],
+        });
+      }
+      return;
+    }
+
+    updateRestartPending = true;
+    buildTrayMenu();
+    log(
+      `Update ${result.version} installiert ` +
+        `(${result.changed.length} geaendert, ${result.removed.length} entfernt).`
+    );
+
+    if (interactive) {
+      const answer = await dialog.showMessageBox({
+        type: 'info',
+        title: 'Update installiert',
+        message: `Version ${result.version} wurde installiert.`,
+        detail:
+          `${result.changed.length} Datei(en) aktualisiert, ` +
+          `${result.removed.length} entfernt. Fuer das Update muss die App ` +
+          'neu starten.',
+        buttons: ['Jetzt neu starten', 'Spaeter'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      });
+      if (answer.response === 0) {
+        restartApp();
+        return;
+      }
+    } else {
+      restartApp();
+    }
+  } catch (err) {
+    log(`Update fehlgeschlagen: ${err.message}`);
+    if (interactive) {
+      await dialog.showMessageBox({
+        type: 'error',
+        title: 'Update fehlgeschlagen',
+        message: 'Das Update konnte nicht installiert werden.',
+        detail: err.message,
+        buttons: ['OK'],
+      });
+    }
+  } finally {
+    updateBusy = false;
+    buildTrayMenu();
+  }
+}
+
+function scheduleStartupUpdateCheck() {
+  if (!app.isPackaged) return;
+  if (process.argv.slice(1).includes('--skip-update')) {
+    log('Start-Update-Pruefung nach Neustart uebersprungen.');
+    return;
+  }
+
+  // In einem Rechnerverbund sollen nicht alle Instanzen gleichzeitig auf
+  // GitHub zugreifen. Das Overlay laeuft waehrend der Wartezeit normal.
+  const delay = 5000 + Math.floor(Math.random() * 20000);
+  log(`Start-Update-Pruefung in ${Math.round(delay / 1000)} s.`);
+  startupUpdateTimer = setTimeout(() => {
+    startupUpdateTimer = null;
+    if (!quitting) runUpdateCheck({ interactive: false });
+  }, delay);
 }
 
 function createTray() {
@@ -458,6 +632,7 @@ if (!gotLock) {
     registerAppProtocol();
     createOverlay();
     createTray();
+    scheduleStartupUpdateCheck();
 
     watcher = new WindowWatcher({ intervalMs: 1200 });
     watcher.on('rects', (payload) => {
@@ -506,6 +681,10 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     quitting = true;
+    if (startupUpdateTimer) {
+      clearTimeout(startupUpdateTimer);
+      startupUpdateTimer = null;
+    }
     if (watcher) watcher.stop();
     globalShortcut.unregisterAll();
   });
