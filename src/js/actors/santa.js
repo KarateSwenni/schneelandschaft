@@ -17,8 +17,10 @@ import {
 } from '../draw.js';
 
 /**
- * Weihnachtsmann mit Schlitten und drei Rentieren. Fliegt gelegentlich
- * mit gluehendem Rentier-Nase und Glitzerstreifen ueber den Bildschirm.
+ * Weihnachtsmann mit rot-gruenem Schlitten und einem grossen Rentiergespann.
+ * Fliegt gelegentlich mit gluehender Rentier-Nase und Glitzerstreifen ueber
+ * den Bildschirm – angelehnt an die Vorlage mit goldenen Kufen, gruenem
+ * Geschenkesack und gruen-blauen Leinen.
  */
 export class Santa {
   constructor(scene) {
@@ -521,7 +523,7 @@ export class Santa {
       const wob = Math.sin(this.slurPhase * 5.5) * 4 * this.scale;
       drawSpeechBubble(
         ctx,
-        this.x + this.dir * 252 * this.scale + wob,
+        this.x + this.dir * 300 * this.scale + wob,
         this.y - 58 * this.scale - rise,
         texts[idx % texts.length],
         this.scale * 0.8,
@@ -553,55 +555,82 @@ export class Santa {
     const gallop = this.t * gallopRate + this.phase;
 
     // Rentiere ziehen vor dem Schlitten (positive lokale X-Richtung).
-    // Von hinten nach vorne gezeichnet, damit die Ueberlappung stimmt.
-    // Ist der Weihnachtsmann unterwegs, gönnen sie sich eine Pause:
-    // das erste am Schlitten raucht, das zweite sitzt und trinkt Kaffee,
-    // das dritte (Leitrentier) trinkt Schnaps und lallt beim Weiterfliegen.
+    // Das vorderste Leitrentier wird zuerst gezeichnet, das naechste am
+    // Schlitten zuletzt, damit die Staffelung stimmt. Ist der Weihnachtsmann
+    // unterwegs, goennen sie sich eine Pause: das erste am Schlitten raucht,
+    // das zweite sitzt und trinkt Kaffee, das dritte trinkt Schnaps und lallt
+    // beim Weiterfliegen.
     const breakTime = !withSanta;
     const drunkHic =
       breakTime || this.slurLeft > 0 ? Math.sin(time * 10.5) * 1.1 : 0;
 
-    drawReindeer(
-      ctx,
-      252,
-      -18 + Math.sin(gallop + 0.4) * 3 + drunkHic,
-      gallop + 1.6,
-      true,
-      breakTime ? { kind: 'bottle' } : null,
-      time
-    );
-    drawReindeer(
-      ctx,
-      190,
-      -16 + Math.sin(gallop + 1.2) * 3,
-      gallop + 0.9,
-      false,
-      breakTime ? { kind: 'coffee', sit: true } : null,
-      time
-    );
-    drawReindeer(
-      ctx,
-      128,
-      -18 + Math.sin(gallop + 2.1) * 3,
-      gallop,
-      false,
-      breakTime ? { kind: 'cigar' } : null,
-      time
-    );
+    const team = [
+      {
+        x: 338,
+        y: -19 + Math.sin(gallop + 0.4) * 3,
+        phase: gallop + 1.9,
+        lead: true,
+        pose: null,
+      },
+      {
+        x: 272,
+        y: -18 + Math.sin(gallop + 1.1) * 3 + drunkHic,
+        phase: gallop + 1.3,
+        lead: false,
+        pose: breakTime ? { kind: 'bottle' } : null,
+      },
+      {
+        x: 204,
+        y: -17 + Math.sin(gallop + 2.0) * 3,
+        phase: gallop + 0.7,
+        lead: false,
+        pose: breakTime ? { kind: 'coffee', sit: true } : null,
+      },
+      {
+        x: 136,
+        y: -18 + Math.sin(gallop + 2.8) * 3,
+        phase: gallop,
+        lead: false,
+        pose: breakTime ? { kind: 'cigar' } : null,
+      },
+    ];
 
-    // Geschirr
-    ctx.strokeStyle = 'rgba(120,40,44,0.85)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(54, -28);
-    ctx.quadraticCurveTo(95, -30, 122, -20);
-    ctx.moveTo(54, -26);
-    ctx.quadraticCurveTo(120, -26, 184, -18);
-    ctx.moveTo(54, -24);
-    ctx.quadraticCurveTo(150, -24, 246, -20);
-    ctx.stroke();
-    for (const gx of [70, 110, 150, 200, 240]) {
-      fillEllipse(ctx, gx, -25 + Math.sin(gx * 0.1) * 2, 1.5, 1.5, '#f0c76a');
+    for (const deer of team) {
+      drawReindeer(
+        ctx,
+        deer.x,
+        deer.y,
+        deer.phase,
+        deer.lead,
+        deer.pose,
+        time
+      );
+    }
+
+    // Geschirr: gruene und blaue Leinen vom Schlitten zu jedem Rentier,
+    // dazwischen kleine goldene Ringe wie in der Vorlage.
+    for (const [index, deer] of team.entries()) {
+      const px = deer.x - 15;
+      const py = deer.y - 11;
+      const sag = 7 + index * 1.5;
+
+      ctx.strokeStyle = 'rgba(36,126,74,0.9)';
+      ctx.lineWidth = 1.7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(56, -29);
+      ctx.quadraticCurveTo((56 + px) * 0.5, -29 - sag, px, py - 4);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(48,104,168,0.85)';
+      ctx.lineWidth = 1.35;
+      ctx.beginPath();
+      ctx.moveTo(56, -24);
+      ctx.quadraticCurveTo((56 + px) * 0.5, -24 - sag * 0.7, px, py + 1);
+      ctx.stroke();
+
+      fillEllipse(ctx, px, py - 1.5, 2.0, 2.0, '#f0c76a');
+      fillEllipse(ctx, px, py - 1.5, 0.8, 0.8, '#a8791f');
     }
 
     drawSleigh(ctx, time, this.t, withSanta, {
@@ -637,75 +666,144 @@ export function drawReindeer(ctx, x, y, phase, lead, pose = null, time = 0) {
   }
 
   const idle = !!pose;
-  const legColor = '#40281c';
   const legAmp = idle ? 0.9 : 9;
-  for (let i = 0; i < 4; i++) {
-    const swing = Math.sin(phase + i * 1.35) * legAmp;
-    const hipX = -13 + i * 8.5;
+
+  // Hinterbeine (dunkler, liegen hinter dem Koerper).
+  for (let i = 0; i < 2; i++) {
+    const swing = Math.sin(phase + i * 1.6) * legAmp;
+    const hipX = -13 + i * 7;
+    ctx.beginPath();
+    ctx.moveTo(hipX, 2);
+    ctx.quadraticCurveTo(hipX - 2 + swing * 0.35, 11, hipX + swing, 21);
+    ctx.strokeStyle = '#4b2b18';
+    ctx.lineWidth = 2.7;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    fillEllipse(ctx, hipX + swing, 22, 2.1, 1.5, '#2a1a11');
+  }
+
+  // Koerper mit warmem Braunverlauf und hellem Bauch.
+  const body = ctx.createLinearGradient(0, -10, 0, 10);
+  body.addColorStop(0, '#9a6438');
+  body.addColorStop(0.55, '#7c4a2a');
+  body.addColorStop(1, '#5d351d');
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 22, 10.5, -0.07, 0, TAU);
+  ctx.fillStyle = body;
+  ctx.fill();
+
+  fillEllipse(ctx, -1, 4.2, 16, 5.2, 'rgba(222,186,146,0.55)');
+  fillEllipse(ctx, -20, -3, 4.2, 3.2, '#d8b08a');
+
+  // Vorderbeine.
+  for (let i = 0; i < 2; i++) {
+    const swing = Math.sin(phase + 0.8 + i * 1.6) * legAmp;
+    const hipX = -8 + i * 8;
     ctx.beginPath();
     ctx.moveTo(hipX, 3);
     ctx.quadraticCurveTo(hipX + swing * 0.35, 12, hipX + swing, 23);
-    ctx.strokeStyle = i % 2 === 0 ? legColor : '#533523';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = i % 2 === 0 ? '#6b4228' : '#7c4a2a';
+    ctx.lineWidth = 3.1;
     ctx.lineCap = 'round';
     ctx.stroke();
+    fillEllipse(ctx, hipX + swing, 24, 2.3, 1.6, '#2a1a11');
   }
 
-  // Koerper
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 21, 9.5, -0.07, 0, TAU);
-  ctx.fillStyle = '#5a3a28';
-  ctx.fill();
-
-  // Hals
+  // Hals.
   ctx.beginPath();
   ctx.moveTo(11, -4);
   ctx.quadraticCurveTo(21, -12, 25, -25);
   ctx.lineTo(34, -23);
-  ctx.quadraticCurveTo(29, -9, 21, 1);
+  ctx.quadraticCurveTo(29, -9, 21, 2);
   ctx.closePath();
-  ctx.fillStyle = '#5a3a28';
+  ctx.fillStyle = '#7c4a2a';
   ctx.fill();
 
-  // Kopf
-  fillEllipse(ctx, 30, -26, 8, 5.6, '#5a3a28', -0.32);
-  fillEllipse(ctx, 36, -24, 3.6, 2.4, '#4a2e20', -0.3);
-  fillEllipse(ctx, 33, -28, 1.3, 1.3, '#150e0a');
-
-  // Ohren
-  fillPolygon(ctx, [[25, -30], [21.5, -38], [29, -33]], '#4a2e20');
-  fillPolygon(ctx, [[31, -31], [30, -39], [35, -33]], '#4a2e20');
-
-  // Geweih
-  ctx.strokeStyle = '#3a2418';
-  ctx.lineWidth = 1.5;
+  // Grosses, weit verzweigtes Geweih.
+  ctx.strokeStyle = '#c9a06a';
+  ctx.lineWidth = 2.0;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(25, -31);
-  ctx.quadraticCurveTo(20, -41, 14, -46);
-  ctx.moveTo(21, -38);
-  ctx.lineTo(15, -40);
-  ctx.moveTo(18, -42);
-  ctx.lineTo(20, -49);
-  ctx.moveTo(30, -32);
-  ctx.quadraticCurveTo(33, -42, 30, -49);
-  ctx.moveTo(31, -41);
-  ctx.lineTo(37, -44);
+  ctx.moveTo(26, -31);
+  ctx.quadraticCurveTo(20, -42, 15, -49);
+  ctx.moveTo(22, -38);
+  ctx.lineTo(15, -41);
+  ctx.moveTo(19, -43);
+  ctx.lineTo(19, -50);
+  ctx.moveTo(17, -47);
+  ctx.lineTo(11, -48);
+  ctx.moveTo(26, -35);
+  ctx.lineTo(23, -41);
+  ctx.moveTo(32, -32);
+  ctx.quadraticCurveTo(35, -43, 31, -50);
+  ctx.moveTo(32, -40);
+  ctx.lineTo(38, -44);
+  ctx.moveTo(32, -45);
+  ctx.lineTo(38, -48);
+  ctx.moveTo(31, -50);
+  ctx.lineTo(27, -54);
   ctx.stroke();
 
-  // Schwanz
-  fillEllipse(ctx, -21, -2, 4, 3.2, '#4a2e20');
+  ctx.strokeStyle = 'rgba(240,218,176,0.6)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(27, -34);
+  ctx.quadraticCurveTo(22, -42, 17, -48);
+  ctx.moveTo(33, -35);
+  ctx.quadraticCurveTo(35, -43, 32, -49);
+  ctx.stroke();
+
+  // Kopf mit heller Schnauze.
+  fillEllipse(ctx, 30, -26, 8, 5.7, '#7c4a2a', -0.3);
+  fillEllipse(ctx, 36.2, -23.9, 4.4, 2.9, '#c98d5e', -0.2);
+  fillEllipse(ctx, 39.6, -23.4, 1.25, 0.95, '#3a2418');
+
+  // Ohr mit rosa Innenohr.
+  fillPolygon(ctx, [[25, -30], [21.5, -38], [29, -33]], '#6b4228');
+  fillPolygon(ctx, [[25.8, -31.4], [23.4, -36.2], [27.6, -33.4]], '#c98d5e');
+  fillPolygon(ctx, [[31, -31], [30, -39], [35, -33]], '#6b4228');
+  fillPolygon(ctx, [[31.4, -32.2], [31, -36.8], [33.8, -33.4]], '#c98d5e');
+
+  // Auge mit Glanzpunkt.
+  fillEllipse(ctx, 33.4, -28.3, 1.35, 1.5, '#1a110b');
+  fillEllipse(ctx, 33.0, -28.8, 0.45, 0.45, '#ffffff');
+
+  // Gruene Satteldecke mit Goldrand und roter Halsung mit Glocke.
+  ctx.save();
+  ctx.translate(-2, -7);
+  ctx.rotate(-0.06);
+  fillRoundRect(ctx, -10.5, -4.2, 21, 7.6, 2.2, '#f0c76a');
+  fillRoundRect(ctx, -9.3, -3.2, 18.6, 5.6, 1.7, '#1f7a4d');
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(36,126,74,0.85)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-11, -5);
+  ctx.lineTo(15, -12);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#c8303c';
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(15, -17);
+  ctx.quadraticCurveTo(19.5, -9, 17, -2);
+  ctx.stroke();
+  fillEllipse(ctx, 18.2, -8.2, 2.1, 2.3, '#f0c76a');
+  fillEllipse(ctx, 18.2, -9.3, 0.7, 0.7, '#fff3c4');
 
   if (lead) {
-    const noseGlow = ctx.createRadialGradient(39, -22, 0, 39, -22, 9);
-    noseGlow.addColorStop(0, 'rgba(255,120,105,0.85)');
+    const noseGlow = ctx.createRadialGradient(40, -23, 0, 40, -23, 10);
+    noseGlow.addColorStop(0, 'rgba(255,120,105,0.9)');
     noseGlow.addColorStop(0.5, 'rgba(255,90,80,0.35)');
     noseGlow.addColorStop(1, 'rgba(255,90,80,0)');
     ctx.fillStyle = noseGlow;
     ctx.beginPath();
-    ctx.arc(39, -22, 9, 0, TAU);
+    ctx.arc(40, -23, 10, 0, TAU);
     ctx.fill();
-    fillEllipse(ctx, 39, -22, 2.3, 2.3, '#ff7566');
+    fillEllipse(ctx, 40, -23, 2.4, 2.4, '#ff7566');
+    fillEllipse(ctx, 39.2, -23.8, 0.8, 0.8, 'rgba(255,235,225,0.9)');
   }
 
   if (pose) drawReindeerBreak(ctx, time, pose);
@@ -812,221 +910,323 @@ function drawSleigh(ctx, time, t, withSanta = true, extras = {}) {
   const grin = !!extras.grin;
   const hoho = !!extras.hoho;
 
-  // Kufen
-  ctx.strokeStyle = '#c9d8e6';
-  ctx.lineWidth = 3.4;
+  // --- Goldene Kufen mit hochgezogener Spitze ---------------------------
+  const runner = ctx.createLinearGradient(0, 8, 0, -22);
+  runner.addColorStop(0, '#b9862a');
+  runner.addColorStop(0.45, '#f0c76a');
+  runner.addColorStop(1, '#ffe6a2');
+
+  ctx.strokeStyle = 'rgba(110,70,15,0.45)';
+  ctx.lineWidth = 6.4;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(-74, 6);
-  ctx.lineTo(46, 6);
-  ctx.quadraticCurveTo(70, 6, 72, -12);
-  ctx.quadraticCurveTo(72, -22, 62, -20);
+  ctx.moveTo(-82, 9);
+  ctx.lineTo(36, 9);
+  ctx.quadraticCurveTo(66, 9, 76, 0);
+  ctx.quadraticCurveTo(86, -10, 77, -21);
+  ctx.quadraticCurveTo(70, -27, 63, -20);
   ctx.stroke();
 
-  ctx.strokeStyle = '#8fa6bb';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = runner;
+  ctx.lineWidth = 4.4;
   ctx.beginPath();
-  ctx.moveTo(-60, 2);
-  ctx.lineTo(42, 2);
+  ctx.moveTo(-82, 7);
+  ctx.lineTo(36, 7);
+  ctx.quadraticCurveTo(66, 7, 76, -2);
+  ctx.quadraticCurveTo(84, -11, 76, -20);
+  ctx.quadraticCurveTo(70, -25, 64, -19);
   ctx.stroke();
 
-  // Wagenkasten
-  const body = ctx.createLinearGradient(0, -62, 0, -6);
-  body.addColorStop(0, '#c8303c');
-  body.addColorStop(0.6, '#a51f2b');
-  body.addColorStop(1, '#7e1620');
+  // Kufenstuetzten und hinterer goldener Buegel.
+  ctx.strokeStyle = '#d6a63f';
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(-60, -8);
-  ctx.bezierCurveTo(-64, -40, -44, -60, -12, -61);
-  ctx.lineTo(36, -61);
-  ctx.bezierCurveTo(58, -61, 64, -44, 58, -28);
-  ctx.lineTo(52, -8);
+  ctx.moveTo(-50, 7);
+  ctx.lineTo(-48, -14);
+  ctx.moveTo(30, 7);
+  ctx.lineTo(32, -12);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#e8b84a';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-62, -14);
+  ctx.quadraticCurveTo(-78, -26, -68, -44);
+  ctx.stroke();
+
+  // --- Roter Wagenkasten mit gruener Seitenflaeche -----------------------
+  const body = ctx.createLinearGradient(0, -64, 0, -8);
+  body.addColorStop(0, '#d33a44');
+  body.addColorStop(0.55, '#b4232f');
+  body.addColorStop(1, '#841722');
+
+  ctx.beginPath();
+  ctx.moveTo(-64, -9);
+  ctx.bezierCurveTo(-72, -36, -58, -57, -28, -62);
+  ctx.lineTo(18, -62);
+  ctx.bezierCurveTo(44, -62, 59, -49, 56, -31);
+  ctx.bezierCurveTo(54, -21, 48, -15, 42, -11);
   ctx.closePath();
   ctx.fillStyle = body;
   ctx.fill();
 
-  // Goldene Zierlinien
+  // Goldene Zierkante oben.
   ctx.strokeStyle = '#f0c76a';
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(-52, -50);
-  ctx.bezierCurveTo(-38, -60, 10, -60, 40, -50);
+  ctx.moveTo(-58, -52);
+  ctx.bezierCurveTo(-30, -63, 24, -63, 50, -45);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(255,214,140,0.55)';
+  // Gruene Seitenflaeche mit Goldrand wie in der Vorlage.
+  ctx.beginPath();
+  ctx.moveTo(-52, -24);
+  ctx.bezierCurveTo(-48, -40, -30, -52, -4, -53);
+  ctx.lineTo(22, -53);
+  ctx.bezierCurveTo(38, -52, 45, -43, 41, -31);
+  ctx.bezierCurveTo(38, -23, 29, -18, 15, -17);
+  ctx.lineTo(-40, -17);
+  ctx.closePath();
+  ctx.fillStyle = '#1f7a4d';
+  ctx.fill();
+  ctx.strokeStyle = '#f0c76a';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Medaillon mit Schneeflocke auf der gruenen Seite.
+  fillEllipse(ctx, 8, -35, 7.2, 7.2, '#f0c76a');
+  fillEllipse(ctx, 8, -35, 5.7, 5.7, '#16613d');
+  ctx.strokeStyle = '#d8f0e2';
   ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(-46, -20);
-  ctx.quadraticCurveTo(-10, -30, 40, -22);
-  ctx.stroke();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI;
+    ctx.beginPath();
+    ctx.moveTo(8 - Math.cos(a) * 4.4, -35 - Math.sin(a) * 4.4);
+    ctx.lineTo(8 + Math.cos(a) * 4.4, -35 + Math.sin(a) * 4.4);
+    ctx.stroke();
+  }
 
-  // Lehne
-  ctx.beginPath();
-  ctx.moveTo(-60, -10);
-  ctx.quadraticCurveTo(-70, -34, -54, -48);
-  ctx.strokeStyle = '#7e1620';
-  ctx.lineWidth = 5;
-  ctx.stroke();
+  // Sitzbank und Lehne.
+  fillRoundRect(ctx, -46, -44, 22, 8, 3, '#145033');
+  fillRoundRect(ctx, -50, -56, 26, 7, 3, '#1f7a4d');
 
-  // Laterne
-  const lantern = ctx.createRadialGradient(56, -38, 0, 56, -38, 20);
-  lantern.addColorStop(0, 'rgba(255,220,150,0.8)');
-  lantern.addColorStop(0.35, 'rgba(255,200,120,0.25)');
-  lantern.addColorStop(1, 'rgba(255,200,120,0)');
-  ctx.fillStyle = lantern;
+  // --- Geschenkesack im Fond (gruen mit Gold) ---------------------------
+  ctx.save();
+  ctx.translate(-38, -48);
+  ctx.rotate(-0.18);
+  const sack = ctx.createLinearGradient(-14, -20, 14, 18);
+  sack.addColorStop(0, '#2f9e63');
+  sack.addColorStop(0.6, '#1f7a4d');
+  sack.addColorStop(1, '#145735');
   ctx.beginPath();
-  ctx.arc(56, -38, 20, 0, TAU);
+  ctx.ellipse(0, 2, 16, 18, 0, 0, TAU);
+  ctx.fillStyle = sack;
   ctx.fill();
-  fillEllipse(ctx, 56, -38, 3, 4, '#ffd98a');
-
-  // Sack im Fond, hinter dem Weihnachtsmann
-  ctx.beginPath();
-  ctx.ellipse(-36, -42, 16, 19, -0.22, 0, TAU);
-  ctx.fillStyle = '#8a5a34';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(80,45,20,0.55)';
+  ctx.strokeStyle = 'rgba(10,70,40,0.55)';
   ctx.lineWidth = 1.2;
   ctx.stroke();
-  fillEllipse(ctx, -30, -58, 5, 3.2, '#b07a48', -0.3);
-  fillEllipse(ctx, -31, -59, 1.9, 1.3, '#6d4526');
+
+  // Goldenes Zugband mit Schleife.
+  fillRoundRect(ctx, -11, -18, 22, 4.2, 2, '#f0c76a');
+  fillEllipse(ctx, 0, -15, 3.4, 2.6, '#e8b84a');
+  ctx.strokeStyle = '#f0c76a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -15);
+  ctx.quadraticCurveTo(-9, -24, -12, -18);
+  ctx.moveTo(0, -15);
+  ctx.quadraticCurveTo(9, -24, 12, -18);
+  ctx.stroke();
+
+  // Schneeflocken auf dem Sack.
+  ctx.strokeStyle = 'rgba(235,250,240,0.85)';
+  ctx.lineWidth = 1;
+  for (const [sx, sy, sr] of [
+    [-5, 0, 3.1],
+    [4, 7, 2.5],
+    [-1, 13, 2.2],
+  ]) {
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(sx - Math.cos(a) * sr, sy - Math.sin(a) * sr);
+      ctx.lineTo(sx + Math.cos(a) * sr, sy + Math.sin(a) * sr);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 
   // Geschenke lugen oben aus dem Sack.
   ctx.save();
-  ctx.translate(-43, -63);
+  ctx.translate(-45, -68);
   ctx.rotate(-0.3);
-  drawGift(ctx, 5.6, '#2f8f5b', '#f5d97a');
+  drawGift(ctx, 5.6, '#c8303c', '#f0c76a');
   ctx.restore();
 
   ctx.save();
-  ctx.translate(-33, -65);
-  ctx.rotate(0.24);
-  drawGift(ctx, 5, '#3468b8', '#f7fafc');
+  ctx.translate(-34, -70);
+  ctx.rotate(0.22);
+  drawGift(ctx, 5.0, '#3468b8', '#f7fafc');
   ctx.restore();
 
   ctx.save();
-  ctx.translate(-39, -68);
-  ctx.rotate(0.06);
+  ctx.translate(-40, -73);
+  ctx.rotate(0.05);
   drawGift(ctx, 4.2, '#d9a520', '#d33a44');
   ctx.restore();
 
+  // --- Laterne vorne ----------------------------------------------------
+  const lantern = ctx.createRadialGradient(54, -38, 0, 54, -38, 21);
+  lantern.addColorStop(0, 'rgba(255,220,150,0.85)');
+  lantern.addColorStop(0.35, 'rgba(255,200,120,0.26)');
+  lantern.addColorStop(1, 'rgba(255,200,120,0)');
+  ctx.fillStyle = lantern;
+  ctx.beginPath();
+  ctx.arc(54, -38, 21, 0, TAU);
+  ctx.fill();
+  fillRoundRect(ctx, 49, -45, 9, 12, 2.4, '#f0c76a');
+  fillEllipse(ctx, 53.5, -39, 2.6, 3.6, '#ffe6a2');
+
   if (withSanta) {
-    // Weihnachtsmann
+    // Weihnachtsmann im roten Mantel mit weissem Fellbesatz.
     const wave = Math.sin(time * 3.2) * 0.35;
 
-  // Beine
-  fillEllipse(ctx, 4, -12, 5, 8, '#2c2f3a', -0.1);
-  fillEllipse(ctx, 16, -12, 5, 8, '#2c2f3a', 0.1);
+    // Beine und Stiefel.
+    fillEllipse(ctx, 2, -10, 5.2, 8.5, '#2c2f3a', -0.1);
+    fillEllipse(ctx, 15, -10, 5.2, 8.5, '#2c2f3a', 0.1);
+    fillEllipse(ctx, 1, -4, 5.7, 2.5, '#1d2027', -0.1);
+    fillEllipse(ctx, 15, -4, 5.7, 2.5, '#1d2027', 0.1);
 
-  // Mantel
-  const coat = ctx.createLinearGradient(0, -56, 0, -12);
-  coat.addColorStop(0, '#d33a44');
-  coat.addColorStop(1, '#9c1b27');
-  ctx.beginPath();
-  ctx.ellipse(10, -32, 15, 19, 0, 0, TAU);
-  ctx.fillStyle = coat;
-  ctx.fill();
-
-  // Guertel
-  ctx.fillStyle = '#2b2b33';
-  ctx.fillRect(0, -34, 21, 5);
-  fillEllipse(ctx, 10, -31.5, 2.6, 2.6, '#f0c76a');
-
-  // Arm mit Zuegeln (schwingt, wenn der Weihnachtsmann wieder anfeuert).
-  const handX = 36 + whip * 3;
-  const handY = -30 - whip * 10;
-  ctx.strokeStyle = '#a51f2b';
-  ctx.lineWidth = 6;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(16, -40);
-  ctx.quadraticCurveTo(28 + whip * 2, -38 - whip * 4, handX, handY);
-  ctx.stroke();
-
-  // Kleine Bewegungsstriche an der Hand.
-  if (Math.abs(whip) > 0.3) {
-    ctx.strokeStyle = `rgba(240,199,106,${0.3 + Math.abs(whip) * 0.45})`;
-    ctx.lineWidth = 1.4;
+    // Mantel.
+    const coat = ctx.createLinearGradient(0, -56, 0, -12);
+    coat.addColorStop(0, '#d33a44');
+    coat.addColorStop(1, '#9c1b27');
     ctx.beginPath();
-    ctx.moveTo(handX + 5, handY - 7);
-    ctx.lineTo(handX + 9, handY - 12);
-    ctx.moveTo(handX + 9, handY - 3);
-    ctx.lineTo(handX + 14, handY - 6);
-    ctx.stroke();
-  }
+    ctx.ellipse(10, -32, 15, 19, 0, 0, TAU);
+    ctx.fillStyle = coat;
+    ctx.fill();
 
-  // Winksender Arm
-  ctx.save();
-  ctx.translate(-2, -42);
-  ctx.rotate(-0.5 + wave);
-  ctx.strokeStyle = '#b8242f';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(-8, -18);
-  ctx.stroke();
-  fillEllipse(ctx, -9, -20, 4, 4, '#f3c9a4');
-  ctx.restore();
-
-  // Kopf
-  fillEllipse(ctx, 11, -59, 8, 8.4, '#f3c9a4');
-  // Bart
-  ctx.beginPath();
-  ctx.moveTo(4, -58);
-  ctx.quadraticCurveTo(2, -44, 11, -41);
-  ctx.quadraticCurveTo(20, -44, 18, -58);
-  ctx.quadraticCurveTo(11, -53, 4, -58);
-  ctx.closePath();
-  ctx.fillStyle = '#f7fafc';
-  ctx.fill();
-  // Augen und Nase
-  fillEllipse(ctx, 8, -62, 1.1, 1.2, '#2a1a12');
-  fillEllipse(ctx, 14.5, -62, 1.1, 1.2, '#2a1a12');
-  fillEllipse(ctx, 11.5, -58.5, 2, 1.7, '#e0a082');
-  fillEllipse(ctx, 6.4, -58.5, 2.2, 1.3, 'rgba(230,140,140,0.45)');
-
-  if (hoho) {
-    // Lachender, offener Mund waehrend "HoHoHo!".
-    fillEllipse(ctx, 11.5, -55.1, 3.2, 2.6, '#5a2418');
-    fillEllipse(ctx, 11.5, -54.1, 2.2, 1, '#f7fafc');
-  } else if (grin) {
-    // Zufriedenes Grinsen nach dem Anfeuern.
+    // Weisser Fellstreifen vorne und Fellbesatz am Saum.
+    fillRoundRect(ctx, 2.4, -47, 5.2, 30, 2.5, '#f7fafc');
     ctx.beginPath();
-    ctx.arc(11.5, -56.4, 3.8, 0.18 * Math.PI, 0.82 * Math.PI);
-    ctx.strokeStyle = '#6b3326';
-    ctx.lineWidth = 1.4;
+    ctx.ellipse(10, -14.5, 15, 4.6, 0, 0, Math.PI);
+    ctx.fillStyle = '#f7fafc';
+    ctx.fill();
+
+    // Guertel mit goldener Schnalle.
+    ctx.fillStyle = '#2b2b33';
+    ctx.fillRect(0, -34, 21, 5);
+    fillRoundRect(ctx, 6.2, -35.2, 7.8, 7.4, 1.6, '#f0c76a');
+    fillRoundRect(ctx, 8.0, -33.4, 4.2, 3.8, 0.8, '#2b2b33');
+
+    // Arm mit Zuegeln (schwingt, wenn der Weihnachtsmann wieder anfeuert).
+    const handX = 36 + whip * 3;
+    const handY = -30 - whip * 10;
+    ctx.strokeStyle = '#b4232f';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(16, -40);
+    ctx.quadraticCurveTo(28 + whip * 2, -38 - whip * 4, handX, handY);
     ctx.stroke();
-  }
+    fillEllipse(ctx, handX - 1, handY + 1, 4.3, 4.3, '#f7fafc');
+    fillEllipse(ctx, handX + 0.6, handY - 0.6, 3.5, 3.5, '#c8303c');
 
-  // Muetze
-  ctx.beginPath();
-  ctx.moveTo(3, -66);
-  ctx.quadraticCurveTo(4, -82, 18, -80);
-  ctx.quadraticCurveTo(24, -80, 22, -70);
-  ctx.closePath();
-  ctx.fillStyle = '#c8303c';
-  ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(2, -66);
-  ctx.quadraticCurveTo(11, -69, 21, -67);
-  ctx.stroke();
-  fillEllipse(ctx, 22, -81, 3.4, 3.4, '#ffffff');
+    // Kleine Bewegungsstriche an der Hand.
+    if (Math.abs(whip) > 0.3) {
+      ctx.strokeStyle = `rgba(240,199,106,${0.3 + Math.abs(whip) * 0.45})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(handX + 5, handY - 7);
+      ctx.lineTo(handX + 9, handY - 12);
+      ctx.moveTo(handX + 9, handY - 3);
+      ctx.lineTo(handX + 14, handY - 6);
+      ctx.stroke();
+    }
 
-  // Zuegel in der Hand des schwingenden Arms
-  ctx.strokeStyle = 'rgba(120,40,44,0.8)';
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.moveTo(handX, handY);
-  ctx.quadraticCurveTo(handX - 44, -20 + whip * 4, -54, -28);
-  ctx.stroke();
-  } else {
-    // Leine liegt am Schlitten an, waehrend der Weihnachtsmann zu Fuss ist.
-    ctx.strokeStyle = 'rgba(120,40,44,0.55)';
+    // Winksender Arm mit roter Mütze (Fausthandschuh).
+    ctx.save();
+    ctx.translate(-2, -42);
+    ctx.rotate(-0.5 + wave);
+    ctx.strokeStyle = '#b8242f';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-8, -18);
+    ctx.stroke();
+    fillEllipse(ctx, -8, -19, 4.2, 4.2, '#f7fafc');
+    fillEllipse(ctx, -9, -21, 3.4, 3.4, '#c8303c');
+    ctx.restore();
+
+    // Kopf.
+    fillEllipse(ctx, 11, -59, 8, 8.4, '#f3c9a4');
+    // Bart.
+    ctx.beginPath();
+    ctx.moveTo(4, -58);
+    ctx.quadraticCurveTo(2, -44, 11, -41);
+    ctx.quadraticCurveTo(20, -44, 18, -58);
+    ctx.quadraticCurveTo(11, -53, 4, -58);
+    ctx.closePath();
+    ctx.fillStyle = '#f7fafc';
+    ctx.fill();
+    // Augen und Nase.
+    fillEllipse(ctx, 8, -62, 1.1, 1.2, '#2a1a12');
+    fillEllipse(ctx, 14.5, -62, 1.1, 1.2, '#2a1a12');
+    fillEllipse(ctx, 11.5, -58.5, 2, 1.7, '#e0a082');
+    fillEllipse(ctx, 6.4, -58.5, 2.2, 1.3, 'rgba(230,140,140,0.45)');
+
+    if (hoho) {
+      // Lachender, offener Mund waehrend "HoHoHo!".
+      fillEllipse(ctx, 11.5, -55.1, 3.2, 2.6, '#5a2418');
+      fillEllipse(ctx, 11.5, -54.1, 2.2, 1, '#f7fafc');
+    } else if (grin) {
+      // Zufriedenes Grinsen nach dem Anfeuern.
+      ctx.beginPath();
+      ctx.arc(11.5, -56.4, 3.8, 0.18 * Math.PI, 0.82 * Math.PI);
+      ctx.strokeStyle = '#6b3326';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
+    // Rote Mütze mit weissem Pelzrand und Bommel.
+    ctx.beginPath();
+    ctx.moveTo(3, -66);
+    ctx.quadraticCurveTo(3, -84, 17, -82);
+    ctx.quadraticCurveTo(26, -81, 23, -69);
+    ctx.closePath();
+    ctx.fillStyle = '#c8303c';
+    ctx.fill();
+    fillRoundRect(ctx, 1.5, -69, 21.5, 4.6, 2.3, '#f7fafc');
+    fillEllipse(ctx, 23.5, -83, 3.8, 3.8, '#ffffff');
+    fillEllipse(ctx, 24.5, -84, 1.5, 1.5, 'rgba(210,225,240,0.55)');
+
+    // Zuegel in der Hand: gruen und blau nach vorne zum Geschirr.
+    ctx.strokeStyle = 'rgba(36,126,74,0.9)';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.quadraticCurveTo(handX + 12, -22 + whip * 3, 56, -29);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(48,104,168,0.8)';
     ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(54, -28);
-    ctx.lineTo(-54, -28);
+    ctx.moveTo(handX, handY + 1);
+    ctx.quadraticCurveTo(handX + 12, -17 + whip * 3, 56, -24);
+    ctx.stroke();
+  } else {
+    // Leine liegt am Schlitten an, waehrend der Weihnachtsmann zu Fuss ist.
+    ctx.strokeStyle = 'rgba(36,126,74,0.6)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(56, -29);
+    ctx.quadraticCurveTo(20, -24, -44, -30);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(48,104,168,0.45)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(56, -24);
+    ctx.quadraticCurveTo(20, -19, -42, -25);
     ctx.stroke();
   }
 }
@@ -1069,7 +1269,8 @@ function drawWalkingSanta(ctx, x, feetY, scale, dir, phase, carried, tilt = 0, a
   ctx.moveTo(-7, -41);
   ctx.quadraticCurveTo(-12 - swing * 3, -35, -10 - swing * 6, -27);
   ctx.stroke();
-  fillEllipse(ctx, -10 - swing * 6, -26, 3.4, 3.4, '#e7b48f');
+  fillEllipse(ctx, -10 - swing * 6, -25.5, 4.0, 4.0, '#f7fafc');
+  fillEllipse(ctx, -10 - swing * 6, -26.5, 3.3, 3.3, '#c8303c');
 
   // Mantel
   const coat = ctx.createLinearGradient(0, -48, 0, -10);
@@ -1086,10 +1287,14 @@ function drawWalkingSanta(ctx, x, feetY, scale, dir, phase, carried, tilt = 0, a
   ctx.fillStyle = '#f7fafc';
   ctx.fill();
 
-  // Guertel
+  // Weisser Fellstreifen vorne am Mantel
+  fillRoundRect(ctx, -1.2, -47, 4.8, 31, 2.3, '#f7fafc');
+
+  // Guertel mit goldener Schnalle
   ctx.fillStyle = '#2b2b33';
   ctx.fillRect(-13, -33, 26, 5);
-  fillEllipse(ctx, 0, -30.5, 2.7, 2.7, '#f0c76a');
+  fillRoundRect(ctx, -4, -34.4, 8, 7.8, 1.6, '#f0c76a');
+  fillRoundRect(ctx, -2.1, -32.5, 4.2, 4, 0.8, '#2b2b33');
 
   // Vorderer Arm haelt die eingesammelten Geschenke
   ctx.strokeStyle = '#b8242f';
@@ -1098,7 +1303,8 @@ function drawWalkingSanta(ctx, x, feetY, scale, dir, phase, carried, tilt = 0, a
   ctx.moveTo(8, -41);
   ctx.quadraticCurveTo(15, -35, 15, -27);
   ctx.stroke();
-  fillEllipse(ctx, 15, -26, 3.6, 3.6, '#e7b48f');
+  fillEllipse(ctx, 15, -25.5, 4.2, 4.2, '#f7fafc');
+  fillEllipse(ctx, 15, -26.5, 3.4, 3.4, '#c8303c');
 
   if (carried > 0) {
     const colors = ['#2f8f5b', '#c8303c', '#d9a520'];

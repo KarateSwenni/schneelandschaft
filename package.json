@@ -1,8 +1,8 @@
 {
   "name": "schneelandschaft",
   "productName": "Schneelandschaft",
-  "version": "1.2.2",
-  "description": "Winter-Overlay fuer den Windows-Desktop: fallender Schnee, Tiere inklusive Eisbaeren-Familie, Schneemann, Weihnachtsmann und Schneepflug.",
+  "version": "1.3.0",
+  "description": "Winter-Overlay fuer den Windows-Desktop: fallender Schnee, Tiere inklusive Eisbaeren-Familie und Pinguinen, Schneemann, Weihnachtsmann und Schneepflug.",
   "main": "main.js",
   "private": true,
   "repository": {

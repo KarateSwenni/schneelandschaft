@@ -1,5 +1,5 @@
 /**
- * Smoke-Test ohne echtes Fenster: simuliert rund 200 Sekunden Szene mit
+ * Smoke-Test ohne echtes Fenster: simuliert rund 720 Sekunden Szene mit
  * Fake-Canvas und prueft die wichtigsten Invarianten.
  *
  *   node tools/smoke.mjs
@@ -19,6 +19,9 @@ const { Fox, Rabbit, Yeti } = await import('../src/js/actors/animals.js');
 const { SnowOwl } = await import('../src/js/actors/owl.js');
 const { PolarBearFamily } = await import('../src/js/actors/polarbears.js');
 const { ReindeerHerd } = await import('../src/js/actors/reindeer.js');
+const { PenguinWalk, canHostPenguins } = await import(
+  '../src/js/actors/penguin.js'
+);
 
 let failures = 0;
 function assert(condition, message) {
@@ -58,17 +61,18 @@ let maxPowder = 0;
 let sawSnowman = false;
 let sawStroll = false;
 let sawTree = false;
-let sawSanta = false;let sawPlow = false;
+let sawSanta = false;
+let sawPlow = false;
 let sawHerd = false;
-let sawFlyingHerd = false;
 let plowConflict = false;
 let figureConflict = false;
 let maxIcicles = 0;
 let maxIcicleLen = 0;
 let maxIceShards = 0;
+let animalHumanConflict = false;
 
-console.log('Simuliere 200 Sekunden ...');
-for (let frame = 0; frame < 200 * 60; frame++) {
+console.log('Simuliere 720 Sekunden ...');
+for (let frame = 0; frame < 720 * 60; frame++) {
   t += dt;
 
   if (frame === 600) scene.triggerGust();
@@ -101,7 +105,25 @@ for (let frame = 0; frame < 200 * 60; frame++) {
   if (scene.actors.some((a) => a instanceof Santa)) sawSanta = true;
   if (scene.actors.some((a) => a instanceof Plow)) sawPlow = true;
   if (scene.actors.some((a) => a instanceof ReindeerHerd && !a.flying)) sawHerd = true;
-  if (scene.actors.some((a) => a instanceof ReindeerHerd && a.flying)) sawFlyingHerd = true;
+
+  const animalSceneOn = scene.actors.some(
+    (a) =>
+      a instanceof Fox ||
+      a instanceof Rabbit ||
+      a instanceof Yeti ||
+      a instanceof PolarBearFamily ||
+      a instanceof ReindeerHerd ||
+      a instanceof SnowOwl ||
+      a instanceof PenguinWalk
+  );
+  const humanSceneOn = scene.actors.some((a) => {
+    if (a instanceof SnowmanBuilder) return !a.danceDone;
+    if (a instanceof ChristmasTree) return a.isActive();
+    if (a instanceof KidsStroll) return a.isActive();
+    if (a instanceof Santa) return true;
+    return false;
+  });
+  if (animalSceneOn && humanSceneOn) animalHumanConflict = true;
 
   const plowOn = scene.actors.some((a) => a instanceof Plow);
   const animalOn = scene.actors.some(
@@ -157,7 +179,10 @@ assert(sawStroll, 'Kinder spazieren auch ohne Schneemann ueber den Schnee');
 assert(sawSanta, 'Weihnachtsmann ist geflogen');
 assert(sawPlow, 'Schneepflug war unterwegs');
 assert(sawHerd, 'Rentierherde lief ueber den Boden');
-assert(sawFlyingHerd, 'Rentierherde ist geflogen');
+assert(
+  !animalHumanConflict,
+  'Tiere und Menschen sind nie gleichzeitig auf dem Bildschirm'
+);
 assert(!plowConflict, 'Schneepflug faehrt nie gleichzeitig mit Tieren');
 assert(
   !figureConflict,
@@ -172,6 +197,29 @@ const heights = Array.from(scene.ground.h);
 assert(
   heights.every((v) => Number.isFinite(v) && v >= 0),
   'Alle Hoehen sind gueltig'
+);
+
+// Die Regie muss beide Tier-Auftritte auch unabhaengig von der langen
+// Gesamt-Simulation anstossen koennen.
+console.log('Pruefe Regie der Tier-Auftritte ...');
+const actScene = new Scene(canvas);
+actScene.resize(1920, 1080, 1);
+actScene.applySettings(DEFAULT_SETTINGS);
+actScene.actors.length = 0;
+actScene.setWindows({
+  sw: 1920,
+  sh: 1080,
+  wins: [{ id: 701, x: 300, y: 220, w: 700, h: 500 }],
+});
+const flyingAct = actScene.director.createAnimalAct('flyingHerd');
+assert(
+  flyingAct instanceof ReindeerHerd && flyingAct.flying,
+  'Regie startet eine fliegende Rentierherde'
+);
+const penguinAct = actScene.director.createAnimalAct('penguin');
+assert(
+  penguinAct instanceof PenguinWalk,
+  'Regie schickt Pinguine auf ein inaktives Fenster'
 );
 
 // Der Pflug reserviert sich eine eigene Passage, sobald die Bahn frei ist.
@@ -507,6 +555,119 @@ assert(
 );
 assert(loopOwl.dead, 'Schneeeule verschwindet danach aus dem Bild');
 
+// Pinguine: laufen auf der Kante eines inaktiven Fensters nach rechts,
+// purzeln an der Ecke herunter und laufen unten nach links hinaus.
+console.log('Pruefe Pinguine ...');
+const pengScene = new Scene(canvas);
+pengScene.resize(1920, 1080, 1);
+pengScene.applySettings({
+  ...DEFAULT_SETTINGS,
+  effects: {
+    animals: false,
+    santa: false,
+    snowman: false,
+    tree: false,
+    plow: false,
+    wind: false,
+  },
+});
+pengScene.actors.length = 0;
+pengScene.setWindows({
+  sw: 1920,
+  sh: 1080,
+  wins: [{ id: 601, x: 300, y: 220, w: 700, h: 500 }],
+});
+const pengSurface = pengScene.surfaces.windows.get(601);
+assert(
+  canHostPenguins(pengScene, pengSurface),
+  'Inaktives Fenster eignet sich fuer Pinguine'
+);
+assert(
+  !canHostPenguins(pengScene, {
+    ...pengSurface,
+    inactive: false,
+  }),
+  'Aktives Fenster bekommt keine Pinguine'
+);
+
+const pengWalk = new PenguinWalk(pengScene, pengSurface, 3);
+pengScene.addActor(pengWalk);
+let pengOnLedge = true;
+for (const p of pengWalk.penguins) {
+  if (Math.abs(p.y - pengSurface.topAt(p.x)) > 0.5) pengOnLedge = false;
+}
+let sawPenguinWalk = false;
+let sawPenguinFall = false;
+let sawPenguinGroundLeft = false;
+let penguinMaxX = pengSurface.x0;
+for (let i = 0; i < 50 * 60 && !pengWalk.dead; i++) {
+  const before = pengWalk.penguins.map((p) => ({ x: p.x, state: p.state }));
+  pengScene.update(dt);
+  pengScene.draw();
+  for (let k = 0; k < pengWalk.penguins.length; k++) {
+    const p = pengWalk.penguins[k];
+    const b = before[k];
+    if (p.state === 'walk' && p.x > b.x + 0.01) sawPenguinWalk = true;
+    if (p.state === 'fall') sawPenguinFall = true;
+    if (p.state === 'ground' && p.dir < 0) sawPenguinGroundLeft = true;
+    penguinMaxX = Math.max(penguinMaxX, p.x);
+  }
+}
+assert(pengOnLedge, 'Pinguine starten auf der Fensterkante');
+assert(sawPenguinWalk, 'Pinguine watscheln von links nach rechts');
+assert(
+  penguinMaxX >= pengSurface.x1 - 4,
+  'Pinguine erreichen die rechte Fensterecke'
+);
+assert(sawPenguinFall, 'Pinguine fallen an der rechten Ecke herunter');
+assert(sawPenguinGroundLeft, 'Pinguine laufen unten nach links weiter');
+assert(pengWalk.dead, 'Pinguine verlassen den Bildschirm');
+
+// Wird das Fenster aktiviert, waehrend die Pinguine fallen, stieben sie
+// in alle Richtungen davon.
+console.log('Pruefe Pinguin-Flucht ...');
+const escScene = new Scene(canvas);
+escScene.resize(1920, 1080, 1);
+escScene.applySettings({
+  ...DEFAULT_SETTINGS,
+  effects: {
+    animals: false,
+    santa: false,
+    snowman: false,
+    tree: false,
+    plow: false,
+    wind: false,
+  },
+});
+escScene.actors.length = 0;
+const escWin = { id: 602, x: 420, y: 240, w: 760, h: 520 };
+escScene.setWindows({ sw: 1920, sh: 1080, wins: [escWin] });
+const escSurface = escScene.surfaces.windows.get(602);
+const escPenguins = new PenguinWalk(escScene, escSurface, 3);
+escScene.addActor(escPenguins);
+// Bis zum Sturz an der rechten Ecke laufen lassen.
+for (let i = 0; i < 20 * 60; i++) {
+  escScene.update(dt);
+  escScene.draw();
+  if (escPenguins.penguins.some((p) => p.state === 'fall')) break;
+}
+escScene.setWindows({ sw: 1920, sh: 1080, active: 602, wins: [escWin] });
+assert(escSurface.inactive === false, 'Fenster wird wieder aktiv');
+escScene.update(dt);
+escScene.draw();
+assert(escPenguins.escaped, 'Aktivieren erschreckt die Pinguine');
+const fleeing = escPenguins.penguins.filter((p) => p.state === 'flee');
+assert(fleeing.length > 0, 'Pinguine fliehen in alle Richtungen');
+assert(
+  fleeing.every((p) => Math.hypot(p.vx, p.vy) > 120),
+  'Pinguine fliehen mit Schwung'
+);
+for (let i = 0; i < 20 * 60 && !escPenguins.dead; i++) {
+  escScene.update(dt);
+  escScene.draw();
+}
+assert(escPenguins.dead, 'Fliehende Pinguine verschwinden aus dem Bild');
+
 // Weihnachtsmann verliert Geschenke und sammelt sie zu Fuss wieder ein.
 console.log('Pruefe Geschenke einsammeln ...');
 // Der lange Hauptlauf kann mit reservierter Pflug-Passage enden; fuer den
@@ -786,6 +947,9 @@ let sawKidsPlaying = false;
 let sawGiftsUnderTree = false;
 let maxOrnaments = 0;
 let maxGifts = 0;
+let sawAdultsWaiting = false;
+let sawKidsArriveLater = false;
+let sawAdultsDecorate = false;
 
 for (let i = 0; i < 62 * 60; i++) {
   treeScene.update(dt);
@@ -802,8 +966,22 @@ for (let i = 0; i < 62 * 60; i++) {
   ) {
     sawAdultsAtTree = true;
   }
+  if (
+    tree.t > 8 &&
+    tree.t < 19.5 &&
+    tree.adults.every((a) => Math.abs(a.x - tree.treeX) < 120 * tree.scale) &&
+    tree.kids.every((k) => k.x < tree.treeX - 180 * tree.scale)
+  ) {
+    sawAdultsWaiting = true;
+  }
   if (tree.kidsDecorating && tree.kids.every((k) => k.x < tree.treeX)) {
     sawKidsDecorating = true;
+    sawKidsArriveLater = sawKidsArriveLater || sawAdultsAtTree;
+    if (
+      tree.adults.every((a) => Math.abs(a.x - tree.treeX) < 120 * tree.scale)
+    ) {
+      sawAdultsDecorate = true;
+    }
   }
   if (tree.starOnTop) sawStar = true;
   if (tree.kidsPlaying && tree.kids.some((k) => k.jump > 0.5)) {
@@ -820,7 +998,19 @@ for (let i = 0; i < 62 * 60; i++) {
 
 assert(treeGrowMax > 0.9, 'Der Baum wird sichtbar aufgestellt');
 assert(sawAdultsAtTree, 'Erwachsene stehen beim Aufstellen am Baum');
-assert(sawKidsDecorating, 'Kinder kommen zum Schmuecken dazu');
+assert(
+  sawAdultsWaiting,
+  'Erwachsene bleiben nach dem Aufstellen beim Baum'
+);
+assert(
+  sawKidsArriveLater,
+  'Kinder kommen erst spaeter langsam zum Baum'
+);
+assert(sawKidsDecorating, 'Kinder schmuecken gemeinsam mit den Erwachsenen');
+assert(
+  sawAdultsDecorate,
+  'Erwachsene bleiben waehrend des Schmueckens am Baum'
+);
 assert(maxOrnaments === tree.ornaments.length, 'Alle Kugeln haengen am Baum');
 assert(sawStar, 'Ein goldener Stern sitzt auf der Spitze');
 assert(sawKidsPlaying, 'Kinder spielen nach dem Schmuecken im Schnee');

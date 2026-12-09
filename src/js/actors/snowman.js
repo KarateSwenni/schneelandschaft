@@ -131,6 +131,199 @@ export function drawAdult(ctx, x, y, adult, pose, scale) {
   ctx.restore();
 }
 
+/** Schwarzes Knopfauge mit Glanzpunkt und zwei kleinen Naehlochern. */
+function drawButtonEye(ctx, x, y, radius, k) {
+  if (k <= 0) return;
+  const r = radius * k;
+  fillEllipse(ctx, x, y, r, r * 1.08, '#20262e');
+  fillEllipse(
+    ctx,
+    x - r * 0.3,
+    y - r * 0.34,
+    r * 0.3,
+    r * 0.3,
+    'rgba(255,255,255,0.82)'
+  );
+  fillEllipse(ctx, x + r * 0.16, y + r * 0.2, r * 0.12, r * 0.12, '#3b4653');
+  fillEllipse(ctx, x - r * 0.36, y + r * 0.28, r * 0.1, r * 0.1, '#3b4653');
+}
+
+/** Kohleknopf am Koerper. */
+function drawCoalButton(ctx, x, y, radius, k) {
+  if (k <= 0) return;
+  const r = radius * k;
+  fillEllipse(ctx, x, y, r, r * 1.04, '#20262e');
+  fillEllipse(
+    ctx,
+    x - r * 0.25,
+    y - r * 0.3,
+    r * 0.28,
+    r * 0.28,
+    'rgba(255,255,255,0.2)'
+  );
+}
+
+/** Karottennase, die in Blickrichtung zeigt. */
+function drawCarrotNose(ctx, x, y, r3, k, dir = 1) {
+  if (k <= 0) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(dir * k, k);
+  ctx.beginPath();
+  ctx.moveTo(0, -3);
+  ctx.lineTo(r3 * 0.98, 1.5);
+  ctx.lineTo(0, 4);
+  ctx.closePath();
+  ctx.fillStyle = '#e8862f';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(160,80,20,0.45)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  strokeLine(ctx, r3 * 0.12, 0.1, r3 * 0.62, 1.2, 0.55, 'rgba(150,70,15,0.35)');
+  ctx.restore();
+}
+
+/**
+ * Rote Zipfelmütze mit weissem Rand und Bommel. Die Spitze neigt sich leicht
+ * und pendelt sanft, damit sie lebendig wirkt.
+ */
+function drawZipfelCap(ctx, x, hy, r3, k, time, dir = 1) {
+  if (k <= 0) return;
+  ctx.save();
+  ctx.translate(x, hy);
+  ctx.scale(dir * k, k);
+
+  const sway = Math.sin(time * 2.1 + 0.6) * 0.08;
+  const tipX = r3 * (1.18 + sway);
+  const tipY = -r3 * (2.62 + Math.cos(time * 1.7) * 0.06);
+
+  ctx.beginPath();
+  ctx.moveTo(-r3 * 0.98, -r3 * 0.42);
+  ctx.quadraticCurveTo(-r3 * 0.72, -r3 * 1.6, tipX, tipY);
+  ctx.quadraticCurveTo(r3 * 0.68, -r3 * 1.22, r3 * 0.98, -r3 * 0.42);
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(-r3, -r3 * 2.1, r3, -r3 * 0.4);
+  grad.addColorStop(0, '#e65a5a');
+  grad.addColorStop(0.5, '#c0392b');
+  grad.addColorStop(1, '#8f1f25');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Helle Strickkante am Rand.
+  fillRoundRect(
+    ctx,
+    -r3 * 1.02,
+    -r3 * 0.64,
+    r3 * 2.04,
+    r3 * 0.34,
+    r3 * 0.17,
+    '#f4f8fc'
+  );
+  fillRoundRect(
+    ctx,
+    -r3 * 0.9,
+    -r3 * 0.56,
+    r3 * 0.7,
+    r3 * 0.12,
+    r3 * 0.06,
+    'rgba(210,225,240,0.5)'
+  );
+
+  // Bommel an der Spitze.
+  fillEllipse(ctx, tipX + r3 * 0.06, tipY - r3 * 0.03, r3 * 0.29, r3 * 0.29, '#f8fbff');
+  fillEllipse(
+    ctx,
+    tipX + r3 * 0.16,
+    tipY + r3 * 0.06,
+    r3 * 0.12,
+    r3 * 0.12,
+    'rgba(196,214,230,0.5)'
+  );
+
+  ctx.restore();
+}
+
+/**
+ * Roter, weiss gepunkteter Schal. Das lange Ende flattert nach rechts und
+ * bewegt sich leicht mit der Zeit.
+ */
+function drawDottedScarf(ctx, x, neckY, r3, k, time) {
+  if (k <= 0) return;
+  ctx.save();
+  ctx.translate(x, neckY);
+  ctx.scale(k, k);
+
+  const flutter = Math.sin(time * 3.1 + 0.7) * 0.18;
+
+  // Wickel um den Hals.
+  fillRoundRect(ctx, -r3 * 0.98, -2.9, r3 * 1.96, 5.8, 2.7, '#c0392b');
+  fillRoundRect(
+    ctx,
+    -r3 * 0.9,
+    -2.4,
+    r3 * 1.8,
+    1.8,
+    0.9,
+    'rgba(255,255,255,0.16)'
+  );
+
+  // Flatterndes Ende nach rechts.
+  ctx.beginPath();
+  ctx.moveTo(r3 * 0.55, 1.5);
+  ctx.bezierCurveTo(
+    r3 * 1.3,
+    4.5 + flutter * 5,
+    r3 * 1.95,
+    6.5 - flutter * 4,
+    r3 * 2.45,
+    12.5 + flutter * 5
+  );
+  ctx.bezierCurveTo(
+    r3 * 2.05,
+    15.5 + flutter * 5,
+    r3 * 1.35,
+    12.5 - flutter * 4,
+    r3 * 0.72,
+    8.2
+  );
+  ctx.closePath();
+  ctx.fillStyle = '#c0392b';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120,20,30,0.4)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  // Weisse Punkte auf dem Wickel und dem flatternden Ende.
+  for (let i = 0; i < 5; i++) {
+    fillEllipse(
+      ctx,
+      -r3 * 0.74 + i * r3 * 0.37,
+      0.1,
+      0.72,
+      0.72,
+      'rgba(255,255,255,0.92)'
+    );
+  }
+  fillEllipse(ctx, r3 * 1.28, 5.4 + flutter * 5, 0.85, 0.85, 'rgba(255,255,255,0.92)');
+  fillEllipse(ctx, r3 * 1.78, 8.6 - flutter * 3, 0.8, 0.8, 'rgba(255,255,255,0.92)');
+  fillEllipse(ctx, r3 * 2.18, 11.9 + flutter * 4, 0.72, 0.72, 'rgba(255,255,255,0.92)');
+
+  fillEllipse(ctx, -r3 * 0.98, 2.6, 0.55, 0.55, 'rgba(255,255,255,0.9)');
+  ctx.restore();
+}
+
+/** Kleiner roter Schleifenknoten, der die Schneefrau unterscheidet. */
+function drawScarfBow(ctx, x, y, r3, k) {
+  if (k <= 0) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  fillEllipse(ctx, -r3 * 0.22, 0, r3 * 0.24, r3 * 0.15, '#d94f6a', -0.4);
+  fillEllipse(ctx, r3 * 0.22, 0, r3 * 0.24, r3 * 0.15, '#d94f6a', 0.4);
+  fillEllipse(ctx, 0, 0, r3 * 0.1, r3 * 0.1, '#b02a3a');
+  ctx.restore();
+}
+
 /** Kleines schwebendes Herz fuer den Tanz. */
 function drawHeart(ctx, x, y, size, alpha) {
   if (alpha <= 0.01) return;
@@ -829,55 +1022,27 @@ export class SnowmanBuilder {
     const scarf = this.womanPop(1.8);
     const hat = this.womanPop(2.2);
 
-    // Augen mit Wimpern
+    // Knopfaugen
     if (eyes > 0) {
       const rx = r3 * 0.34;
       const ry = r3 * 0.3;
-      fillEllipse(ctx, wx - rx, hy - ry, 2.0 * eyes, 2.3 * eyes, '#242b36');
-      fillEllipse(ctx, wx + rx, hy - ry, 2.0 * eyes, 2.3 * eyes, '#242b36');
-      fillEllipse(ctx, wx - rx + 0.6, hy - ry - 0.7, 0.6 * eyes, 0.7 * eyes, '#ffffff');
-      fillEllipse(ctx, wx + rx + 0.6, hy - ry - 0.7, 0.6 * eyes, 0.7 * eyes, '#ffffff');
-
-      ctx.strokeStyle = '#242b36';
-      ctx.lineWidth = 0.9 * eyes;
-      ctx.lineCap = 'round';
-      for (const side of [-1, 1]) {
-        const ex = wx + side * rx;
-        ctx.beginPath();
-        ctx.moveTo(ex, hy - ry - 1.6 * eyes);
-        ctx.lineTo(ex + side * 1.8 * eyes, hy - ry - 3.2 * eyes);
-        ctx.stroke();
-      }
+      drawButtonEye(ctx, wx - rx, hy - ry, 2.0, eyes);
+      drawButtonEye(ctx, wx + rx, hy - ry, 2.0, eyes);
     }
 
     // Karottennase zeigt zum Schneemann
     if (carrot > 0) {
-      ctx.save();
-      ctx.translate(wx, hy + r3 * 0.22);
-      ctx.scale(dir * carrot, carrot);
-      ctx.beginPath();
-      ctx.moveTo(0, -2.6);
-      ctx.lineTo(r3 * 0.92, 1.4);
-      ctx.lineTo(0, 3.6);
-      ctx.closePath();
-      ctx.fillStyle = '#e8862f';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(160,80,20,0.45)';
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-      ctx.restore();
+      drawCarrotNose(ctx, wx, hy + r3 * 0.22, r3 * 0.92, carrot, dir);
     }
 
-    // Schmollmund
+    // Kohle-Mund
     if (mouth > 0) {
-      ctx.save();
-      ctx.translate(wx, hy + r3 * 0.48);
-      ctx.scale(mouth, mouth);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r3 * 0.32, r3 * 0.12, 0, 0, TAU);
-      ctx.fillStyle = '#c0392b';
-      ctx.fill();
-      ctx.restore();
+      for (let i = 0; i < 5; i++) {
+        const a = -0.35 + i * 0.33;
+        const mx = wx + Math.sin(a) * r3 * 0.5;
+        const myy = hy + r3 * 0.48 + Math.cos(a) * r3 * 0.14;
+        fillEllipse(ctx, mx, myy, 1.15 * mouth, 1.15 * mouth, '#20262e');
+      }
     }
 
     // Rouge auf den Wangen
@@ -886,16 +1051,15 @@ export class SnowmanBuilder {
       fillEllipse(ctx, wx + r3 * 0.55, hy + r3 * 0.2, r3 * 0.18 * blush, r3 * 0.11 * blush, 'rgba(226,120,140,0.4)');
     }
 
-    // Knöpfe
+    // Kohleknoepfe
     if (buttons > 0) {
       for (let i = 0; i < 3; i++) {
-        fillEllipse(
+        drawCoalButton(
           ctx,
           wx,
           my - r2 * 0.28 + i * r2 * 0.34,
-          1.9 * buttons,
-          1.9 * buttons,
-          '#a8324a'
+          1.9,
+          buttons
         );
       }
     }
@@ -924,37 +1088,16 @@ export class SnowmanBuilder {
       }
     }
 
-    // Schal
+    // Gepunkteter Schal, dessen Ende nach rechts flattert.
     if (scarf > 0) {
       const neckY = (hy + r3 + my - r2) * 0.5;
-      ctx.save();
-      ctx.translate(wx, neckY);
-      ctx.scale(scarf, scarf);
-      fillRoundRect(ctx, -r3 * 0.95, -2.6, r3 * 1.9, 5.2, 2.4, '#d94f6a');
-      ctx.beginPath();
-      ctx.moveTo(r3 * 0.5, 2);
-      ctx.quadraticCurveTo(r3 * 0.95, 9, r3 * 0.55, 17);
-      ctx.lineTo(r3 * 0.25, 15);
-      ctx.quadraticCurveTo(r3 * 0.55, 8, r3 * 0.2, 3);
-      ctx.closePath();
-      ctx.fillStyle = '#bf3d57';
-      ctx.fill();
-      ctx.restore();
+      drawDottedScarf(ctx, wx, neckY, r3, scarf, time);
+      drawScarfBow(ctx, wx + r3 * 1.02, neckY + 1.2, r3, scarf);
     }
 
-    // Strickmuetze mit Bommel
+    // Rote Zipfelmütze mit weissem Bommel
     if (hat > 0) {
-      ctx.save();
-      ctx.translate(wx, hy);
-      ctx.scale(hat, hat);
-      ctx.beginPath();
-      ctx.arc(0, -r3 * 0.55, r3 * 0.95, Math.PI, TAU);
-      ctx.closePath();
-      ctx.fillStyle = '#c0392b';
-      ctx.fill();
-      fillRoundRect(ctx, -r3 * 0.98, -r3 * 0.72, r3 * 1.96, r3 * 0.32, 2, '#a82e22');
-      fillEllipse(ctx, 0, -r3 * 1.6, r3 * 0.28, r3 * 0.28, '#f6f9fc');
-      ctx.restore();
+      drawZipfelCap(ctx, wx, hy, r3, hat, time, -1);
     }
 
     // Kleiner Glitzer im Schnee neben ihr
@@ -982,28 +1125,13 @@ export class SnowmanBuilder {
     if (eyes > 0) {
       const rx = r3 * 0.34;
       const ry = r3 * 0.3;
-      fillEllipse(ctx, hx - rx, hy - ry, 2.1 * eyes, 2.4 * eyes, '#242b36');
-      fillEllipse(ctx, hx + rx, hy - ry, 2.1 * eyes, 2.4 * eyes, '#242b36');
-      fillEllipse(ctx, hx - rx + 0.6, hy - ry - 0.7, 0.6 * eyes, 0.7 * eyes, '#ffffff');
-      fillEllipse(ctx, hx + rx + 0.6, hy - ry - 0.7, 0.6 * eyes, 0.7 * eyes, '#ffffff');
+      drawButtonEye(ctx, hx - rx, hy - ry, 2.1, eyes);
+      drawButtonEye(ctx, hx + rx, hy - ry, 2.1, eyes);
     }
 
     // Karottennase
     if (carrot > 0) {
-      ctx.save();
-      ctx.translate(hx, hy + r3 * 0.22);
-      ctx.scale(carrot, carrot);
-      ctx.beginPath();
-      ctx.moveTo(0, -3);
-      ctx.lineTo(r3 * 0.95, 1.5);
-      ctx.lineTo(0, 4);
-      ctx.closePath();
-      ctx.fillStyle = '#e8862f';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(160,80,20,0.45)';
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-      ctx.restore();
+      drawCarrotNose(ctx, hx, hy + r3 * 0.22, r3 * 0.95, carrot, 1);
     }
 
     // Mund
@@ -1012,20 +1140,19 @@ export class SnowmanBuilder {
         const a = -0.35 + i * 0.33;
         const x = hx + Math.sin(a) * r3 * 0.5;
         const y = hy + r3 * 0.48 + Math.cos(a) * r3 * 0.14;
-        fillEllipse(ctx, x, y, 1.3 * mouth, 1.3 * mouth, '#2b323d');
+        fillEllipse(ctx, x, y, 1.3 * mouth, 1.3 * mouth, '#20262e');
       }
     }
 
     // Knoepfe
     if (buttons > 0) {
       for (let i = 0; i < 3; i++) {
-        fillEllipse(
+        drawCoalButton(
           ctx,
           hx,
           my - r2 * 0.28 + i * r2 * 0.34,
-          1.9 * buttons,
-          1.9 * buttons,
-          '#2b323d'
+          1.9,
+          buttons
         );
       }
     }
@@ -1054,34 +1181,15 @@ export class SnowmanBuilder {
       }
     }
 
-    // Schal
+    // Gepunkteter Schal, dessen Ende nach rechts flattert.
     if (scarf > 0) {
       const neckY = (hy + r3 + my - r2) * 0.5;
-      ctx.save();
-      ctx.translate(hx, neckY);
-      ctx.scale(scarf, scarf);
-      fillRoundRect(ctx, -r3 * 0.95, -2.6, r3 * 1.9, 5.2, 2.4, '#c0392b');
-      ctx.beginPath();
-      ctx.moveTo(r3 * 0.5, 2);
-      ctx.quadraticCurveTo(r3 * 0.95, 9, r3 * 0.55, 17);
-      ctx.lineTo(r3 * 0.25, 15);
-      ctx.quadraticCurveTo(r3 * 0.55, 8, r3 * 0.2, 3);
-      ctx.closePath();
-      ctx.fillStyle = '#a82e22';
-      ctx.fill();
-      ctx.restore();
+      drawDottedScarf(ctx, hx, neckY, r3, scarf, time);
     }
 
-    // Zylinder
+    // Rote Zipfelmütze mit weissem Bommel.
     if (hat > 0) {
-      ctx.save();
-      ctx.translate(hx + r3 * 0.12, hy - r3 * 0.82);
-      ctx.rotate(-0.09);
-      ctx.scale(hat, hat);
-      fillEllipse(ctx, 0, 0, r3 * 1.05, r3 * 0.26, '#20242c');
-      fillRoundRect(ctx, -r3 * 0.6, -r3 * 1.0, r3 * 1.2, r3 * 1.02, 2, '#2b303a');
-      fillRoundRect(ctx, -r3 * 0.6, -r3 * 0.3, r3 * 1.2, r3 * 0.24, 1, '#b02a33');
-      ctx.restore();
+      drawZipfelCap(ctx, hx, hy, r3, hat, time, 1);
     }
 
     // Kleiner Glitzer auf der Schneedecke

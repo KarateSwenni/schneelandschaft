@@ -8,27 +8,29 @@ import { KidsStroll } from './actors/kids.js';
 import { Plow } from './actors/plow.js';
 import { SnowOwl } from './actors/owl.js';
 import { PolarBearFamily } from './actors/polarbears.js';
+import { PenguinWalk, canHostPenguins } from './actors/penguin.js';
 
 /**
  * Regie: entscheidet, wann Tiere, Weihnachtsmann, Schneemann, Pflug und
- * Windboeen auftauchen. Die ersten Auftritte kommen frueh, danach in
- * unregelmaessigen Abstaenden.
+ * Windboeen auftauchen.
+ *
+ * Tiere und Menschen kommen strikt getrennt: Solange eine Tier- oder
+ * Menschen-Szene laeuft, beginnt keine neue Szene. Danach folgt eine kurze
+ * Pause, und die jeweils andere Gruppe ist an der Reihe. Der Pflug faehrt
+ * nur in einer eigenen, freien Passage.
  */
 export class Director {
   constructor(scene) {
     this.scene = scene;
+
+    // Der Pflug reserviert sich eine Passage und wartet, bis die Bahn frei
+    // ist. Solange fahren keine anderen Figuren.
     this.timers = {
-      animal: 7,
-      herd: 19,
-      flyingHerd: 58,
-      owl: 24,
-      santa: 14,
-      snowman: 21,
-      tree: 108,
-      walk: 9,
       plow: 33,
       gust: 16,
     };
+    this.plowPending = false;
+
     this.effects = {
       animals: true,
       santa: true,
@@ -38,13 +40,16 @@ export class Director {
       wind: true,
     };
 
-    // Der Pflug darf nur fahren, wenn kein Tier laeuft. Ist er faellig,
-    // wartet er auf eine freie Bahn; solange kommen keine neuen Tiere dazu.
-    this.plowPending = false;
-
-    // Tier-Schleife: Fuchs, Fuchs, Hase, Yeti, Eisbaeren-Familie. Jede Runde
-    // wird gemischt, damit alle regelmaessig, aber nicht starr auftauchen.
+    // Gemischte Tier-Schleife: Fuchs, Fuchs, Hase, Yeti, Eisbaeren-Familie.
     this.animalBag = [];
+
+    // Auftritts-Rotation. Die Gruppen wechseln sich ab, die Szenen einer
+    // Gruppe werden gemischt, damit nichts starr wirkt.
+    this.animalActBag = [];
+    this.humanActBag = [];
+    this.nextGroup = Math.random() < 0.5 ? 'animal' : 'human';
+    this.gap = rand(5, 9);
+    this.wasBusy = false;
   }
 
   applyEffects(effects) {
@@ -52,198 +57,229 @@ export class Director {
   }
 
   update(dt) {
-    const timers = this.timers;
+    this.updatePlow(dt);
+    this.updateGust(dt);
 
-    timers.animal -= dt;
-    if (timers.animal <= 0) {
-      if (!this.effects.animals) {
-        timers.animal = 15;
-      } else if (this.plowPending || this.plowActive()) {
-        // Der Pflug hat Vorrang: keine neuen Tiere, bis er durch ist.
-        timers.animal = 4;
-      } else {
-        const busy = this.scene.actors.some(
-          (a) =>
-            a instanceof Fox ||
-            a instanceof Rabbit ||
-            a instanceof Yeti ||
-            a instanceof PolarBearFamily
-        );
-        if (busy) {
-          // Immer nur ein Tier gleichzeitig, sonst laufen sie durcheinander.
-          timers.animal = 5;
-        } else {
-          timers.animal = rand(16, 34);
-          this.spawnAnimal();
-        }
+    // Eine laufende Szene (oder der Pflug) hat Vorrang. Erst wenn alles
+    // vorbei ist, beginnt nach einer kleinen Pause die naechste Szene.
+    if (this.stageBusy()) {
+      this.wasBusy = true;
+      return;
+    }
+
+    if (this.wasBusy) {
+      this.wasBusy = false;
+      this.gap = rand(6, 14);
+    }
+
+    this.gap -= dt;
+    if (this.gap > 0) return;
+
+    const spawned = this.spawnNextAct();
+    this.gap = spawned ? rand(6, 14) : rand(3, 6);
+  }
+
+  /** Laeuft gerade irgendeine Tier- oder Menschen-Szene? */
+  stageBusy() {
+    return (
+      this.animalsActive() ||
+      this.humansActive() ||
+      this.plowPending ||
+      this.plowActive()
+    );
+  }
+
+  /** Tiere, die gerade auf dem Bildschirm zu sehen sind. */
+  animalsActive() {
+    return this.scene.actors.some(
+      (a) =>
+        a instanceof Fox ||
+        a instanceof Rabbit ||
+        a instanceof Yeti ||
+        a instanceof PolarBearFamily ||
+        a instanceof ReindeerHerd ||
+        a instanceof SnowOwl ||
+        a instanceof PenguinWalk
+    );
+  }
+
+  /**
+   * Menschen, die gerade zu sehen sind. Ein fertiger Schneemann und ein
+   * geschmueckter Baum bleiben als Landschaft stehen und zaehlen nicht mehr
+   * als Menschen-Szene.
+   */
+  humansActive() {
+    return this.scene.actors.some((a) => {
+      if (a instanceof SnowmanBuilder) return !a.danceDone;
+      if (a instanceof ChristmasTree) return a.isActive();
+      if (a instanceof KidsStroll) return a.isActive();
+      if (a instanceof Santa) return true;
+      return false;
+    });
+  }
+
+  /** Naechste Szene der abwechselnden Gruppen starten. */
+  spawnNextAct() {
+    const animalsOn = this.effects.animals === true;
+    const humansOn = this.humanActsEnabled();
+
+    let group = this.nextGroup;
+    if (group === 'animal' && !animalsOn) group = 'human';
+    if (group === 'human' && !humansOn) group = 'animal';
+
+    if (group === 'animal' && !animalsOn) return false;
+    if (group === 'human' && !humansOn) return false;
+
+    let actor =
+      group === 'animal' ? this.nextAnimalAct() : this.nextHumanAct();
+
+    if (!actor) {
+      // Die gewaehlte Gruppe hat gerade nichts Passendes. Dann darf die
+      // andere Gruppe einspringen, damit keine kuenstliche Leere entsteht.
+      const other = group === 'animal' ? 'human' : 'animal';
+      if (other === 'animal' && animalsOn) {
+        actor = this.nextAnimalAct();
+        if (actor) group = 'animal';
+      } else if (other === 'human' && humansOn) {
+        actor = this.nextHumanAct();
+        if (actor) group = 'human';
       }
     }
 
-    // Kleine Herde laeuft unten ueber die Schneedecke.
-    timers.herd -= dt;
-    if (timers.herd <= 0) {
-      if (!this.effects.animals) {
-        timers.herd = 20;
-      } else if (this.plowPending || this.plowActive()) {
-        timers.herd = 4;
-      } else {
-        const busy = this.scene.actors.some(
-          (a) => a instanceof ReindeerHerd && !a.flying
-        );
-        if (busy) {
-          timers.herd = 8;
-        } else {
-          timers.herd = rand(58, 108);
-          this.scene.addActor(
-            new ReindeerHerd(this.scene, Math.random() < 0.5, false)
-          );
-        }
-      }
+    if (!actor) return false;
+
+    this.nextGroup = group === 'animal' ? 'human' : 'animal';
+    this.scene.addActor(actor);
+    return true;
+  }
+
+  humanActsEnabled() {
+    return this.effects.snowman || this.effects.tree || this.effects.santa;
+  }
+
+  nextAnimalAct() {
+    if (!this.animalActBag.length) {
+      this.animalActBag = [
+        'animal',
+        'animal',
+        'herd',
+        'flyingHerd',
+        'owl',
+        'penguin',
+      ];
+      this.shuffle(this.animalActBag);
     }
 
-    // Ab und zu zieht eine kleine Herde hoch durch den Nachthimmel.
-    timers.flyingHerd -= dt;
-    if (timers.flyingHerd <= 0) {
-      if (!this.effects.animals) {
-        timers.flyingHerd = 25;
-      } else {
-        const busy = this.scene.actors.some(
-          (a) => a instanceof ReindeerHerd && a.flying
-        );
-        if (busy) {
-          timers.flyingHerd = 8;
-        } else {
-          timers.flyingHerd = rand(95, 170);
-          this.scene.addActor(
-            new ReindeerHerd(this.scene, Math.random() < 0.5, true)
-          );
-        }
-      }
+    while (this.animalActBag.length) {
+      const kind = this.animalActBag.pop();
+      const actor = this.createAnimalAct(kind);
+      if (actor) return actor;
+    }
+    return null;
+  }
+
+  createAnimalAct(kind) {
+    if (!this.effects.animals) return null;
+
+    if (kind === 'penguin') {
+      const surface = this.pickPenguinSurface();
+      return surface ? new PenguinWalk(this.scene, surface) : null;
+    }
+    if (kind === 'animal') {
+      return this.makeAnimal(this.nextAnimalKind());
+    }
+    if (kind === 'herd') {
+      return new ReindeerHerd(this.scene, Math.random() < 0.5, false);
+    }
+    if (kind === 'flyingHerd') {
+      return new ReindeerHerd(this.scene, Math.random() < 0.5, true);
+    }
+    if (kind === 'owl') {
+      return new SnowOwl(this.scene);
+    }
+    return null;
+  }
+
+  nextHumanAct() {
+    if (!this.humanActBag.length) {
+      this.humanActBag = ['snowman', 'tree', 'kids', 'santa'];
+      this.shuffle(this.humanActBag);
     }
 
-    // Schneeeule: landet auf einer offenen Fensterkante und sitzt dort
-    // 10 Sekunden. Ohne Fenster dreht sie ein paar Schleifen.
-    timers.owl -= dt;
-    if (timers.owl <= 0) {
-      if (!this.effects.animals) {
-        timers.owl = 30;
-      } else if (this.scene.actors.some((a) => a instanceof SnowOwl)) {
-        timers.owl = 15;
-      } else {
-        timers.owl = rand(85, 165);
-        this.scene.addActor(new SnowOwl(this.scene));
-      }
+    while (this.humanActBag.length) {
+      const kind = this.humanActBag.pop();
+      const actor = this.createHumanAct(kind);
+      if (actor) return actor;
+    }
+    return null;
+  }
+
+  createHumanAct(kind) {
+    if (kind === 'snowman') {
+      if (!this.effects.snowman) return null;
+      const snowmen = this.scene.actors.filter(
+        (a) => a instanceof SnowmanBuilder
+      ).length;
+      return snowmen < 2 ? new SnowmanBuilder(this.scene) : null;
+    }
+    if (kind === 'tree') {
+      if (!this.effects.tree) return null;
+      if (this.scene.actors.some((a) => a instanceof ChristmasTree)) return null;
+      return new ChristmasTree(this.scene);
+    }
+    if (kind === 'kids') {
+      // Die Spaziergaenge gehoeren zu den Menschen-Szenen und werden wie
+      // bisher ueber den Schneemann-Schalter gesteuert.
+      if (!this.effects.snowman) return null;
+      return new KidsStroll(this.scene, Math.random() < 0.5 ? 1 : -1);
+    }
+    if (kind === 'santa') {
+      if (!this.effects.santa) return null;
+      return new Santa(this.scene);
+    }
+    return null;
+  }
+
+  pickPenguinSurface() {
+    const candidates = [];
+    for (const surface of this.scene.surfaces.windows.values()) {
+      if (canHostPenguins(this.scene, surface)) candidates.push(surface);
+    }
+    if (!candidates.length) return null;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  updatePlow(dt) {
+    this.timers.plow -= dt;
+    if (this.timers.plow > 0) return;
+
+    if (!this.effects.plow) {
+      this.plowPending = false;
+      this.timers.plow = 20;
+      return;
+    }
+    if (this.plowActive()) {
+      this.plowPending = false;
+      this.timers.plow = 8;
+      return;
+    }
+    if (this.animalsActive() || this.humansActive()) {
+      // Bahn noch besetzt: eine eigene Passage reservieren und warten,
+      // bis die letzte Figur aus dem Bild verschwunden ist.
+      this.plowPending = true;
+      this.timers.plow = 0.8;
+      return;
     }
 
-    timers.santa -= dt;
-    if (timers.santa <= 0) {
-      timers.santa = rand(80, 150);
-      if (this.effects.santa && !this.scene.actors.some((a) => a instanceof Santa)) {
-        this.scene.addActor(new Santa(this.scene));
-      }
-    }
+    this.plowPending = false;
+    this.timers.plow = rand(70, 135);
+    this.scene.addActor(new Plow(this.scene, Math.random() < 0.5 ? 1 : -1));
+  }
 
-    timers.snowman -= dt;
-    if (timers.snowman <= 0) {
-      if (!this.effects.snowman) {
-        timers.snowman = 20;
-      } else {
-        const snowmen = this.scene.actors.filter(
-          (a) => a instanceof SnowmanBuilder
-        ).length;
-        if (this.plowPending || this.plowActive()) {
-          // Der Pflug hat Vorrang: keine neuen Figuren auf die Bahn stellen.
-          timers.snowman = 3;
-        } else if (this.treeSceneActive()) {
-          // Erst die Tannenbaum-Szene zu Ende spielen lassen.
-          timers.snowman = 8;
-        } else if (snowmen < 2) {
-          timers.snowman = rand(110, 200);
-          this.scene.addActor(new SnowmanBuilder(this.scene));
-        } else {
-          timers.snowman = 30;
-        }
-      }
-    }
-
-    // Erwachsene stellen rechts unten einen Tannenbaum auf, Kinder schmuecken
-    // ihn mit, danach wird gespielt und beschert.
-    timers.tree -= dt;
-    if (timers.tree <= 0) {
-      if (!this.effects.tree) {
-        timers.tree = 30;
-      } else if (this.treeSceneActive()) {
-        timers.tree = 10;
-      } else if (
-        this.scene.actors.some(
-          (a) => a instanceof SnowmanBuilder && !a.danceDone
-        )
-      ) {
-        // Nicht parallel zur Schneemann-/Schneefrau-/Tanz-Szene.
-        timers.tree = 6;
-      } else if (this.scene.actors.some((a) => a instanceof ChristmasTree)) {
-        // Der vorige Baum steht noch (oder blendet gerade aus).
-        timers.tree = 20;
-      } else if (
-        this.scene.actors.some((a) => a instanceof KidsStroll && a.isActive())
-      ) {
-        // Nicht gleichzeitig mit den spazierenden Kindern auftreten.
-        timers.tree = 5;
-      } else if (this.plowPending || this.plowActive()) {
-        timers.tree = 4;
-      } else {
-        timers.tree = rand(300, 520);
-        this.scene.addActor(new ChristmasTree(this.scene));
-      }
-    }
-
-    // Zwischendurch spazieren die Kinder einfach so ueber den Schnee und
-    // stolpern dabei ueber die Haufen vom Fensterschnee.
-    timers.walk -= dt;
-    if (timers.walk <= 0) {
-      if (!this.effects.snowman) {
-        timers.walk = 25;
-      } else if (this.plowPending || this.plowActive()) {
-        timers.walk = 5;
-      } else if (this.treeSceneActive()) {
-        // Die Baumkinder sind schon unterwegs.
-        timers.walk = rand(12, 26);
-      } else if (
-        this.scene.actors.some((a) => a instanceof KidsStroll && a.isActive())
-      ) {
-        // Die vorige Gruppe ist noch unterwegs: danach eine Pause goennen.
-        timers.walk = rand(18, 36);
-      } else {
-        timers.walk = rand(52, 115);
-        this.scene.addActor(
-          new KidsStroll(this.scene, Math.random() < 0.5 ? 1 : -1)
-        );
-      }
-    }
-
-    timers.plow -= dt;
-    if (timers.plow <= 0) {
-      if (!this.effects.plow) {
-        this.plowPending = false;
-        timers.plow = 20;
-      } else if (this.plowActive()) {
-        this.plowPending = false;
-        timers.plow = 8;
-      } else if (this.groundFiguresActive()) {
-        // Bahn noch besetzt: eine eigene Passage reservieren und warten,
-        // bis die letzte Figur unten verschwunden ist.
-        this.plowPending = true;
-        timers.plow = 0.8;
-      } else {
-        this.plowPending = false;
-        timers.plow = rand(70, 135);
-        this.scene.addActor(new Plow(this.scene, Math.random() < 0.5 ? 1 : -1));
-      }
-    }
-
-    timers.gust -= dt;
-    if (timers.gust <= 0) {
-      timers.gust = rand(20, 42);
+  updateGust(dt) {
+    this.timers.gust -= dt;
+    if (this.timers.gust <= 0) {
+      this.timers.gust = rand(20, 42);
       if (this.effects.wind) this.scene.triggerGust();
     }
   }
@@ -271,6 +307,7 @@ export class Director {
       if (a instanceof Fox || a instanceof Rabbit || a instanceof Yeti) return true;
       if (a instanceof PolarBearFamily) return true;
       if (a instanceof ReindeerHerd && !a.flying) return true;
+      if (a instanceof PenguinWalk) return true;
       if (a instanceof KidsStroll && a.isActive()) return true;
       if (a instanceof SnowmanBuilder && !a.danceDone) return true;
       if (a instanceof ChristmasTree && a.isActive()) return true;
@@ -282,31 +319,33 @@ export class Director {
     });
   }
 
-  spawnAnimal() {
+  makeAnimal(kind) {
     const fromLeft = Math.random() < 0.5;
-    const kind = this.nextAnimalKind();
-    if (kind === 'yeti') {
-      this.scene.addActor(new Yeti(this.scene, fromLeft));
-    } else if (kind === 'bears') {
-      this.scene.addActor(new PolarBearFamily(this.scene, fromLeft));
-    } else if (kind === 'fox') {
-      this.scene.addActor(new Fox(this.scene, fromLeft));
-    } else {
-      this.scene.addActor(new Rabbit(this.scene, fromLeft));
-    }
+    if (kind === 'yeti') return new Yeti(this.scene, fromLeft);
+    if (kind === 'bears') return new PolarBearFamily(this.scene, fromLeft);
+    if (kind === 'fox') return new Fox(this.scene, fromLeft);
+    return new Rabbit(this.scene, fromLeft);
+  }
+
+  spawnAnimal() {
+    this.scene.addActor(this.makeAnimal(this.nextAnimalKind()));
   }
 
   /** Naechstes Tier aus der gemischten Schleife ziehen. */
   nextAnimalKind() {
     if (!this.animalBag.length) {
       this.animalBag = ['fox', 'fox', 'rabbit', 'yeti', 'bears'];
-      for (let i = this.animalBag.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        const tmp = this.animalBag[i];
-        this.animalBag[i] = this.animalBag[j];
-        this.animalBag[j] = tmp;
-      }
+      this.shuffle(this.animalBag);
     }
     return this.animalBag.pop();
+  }
+
+  shuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = list[i];
+      list[i] = list[j];
+      list[j] = tmp;
+    }
   }
 }

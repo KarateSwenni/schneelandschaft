@@ -20,29 +20,38 @@ weht bei Wind zu Verwehungen zusammen – und ab und zu passiert etwas:
   eines geöffneten Fensters. Dort sitzt sie 10 Sekunden, schaut sich um und
   hebt mit einer kleinen Schneewolke wieder ab. Ist kein Fenster offen, dreht
   sie zwei bis drei Schleifen über dem Desktop und fliegt dann aus dem Bild.
+- 🐧 **Pinguine:** Auf der Schneekante eines inaktiven Fensters watschelt eine
+  kleine Gruppe von links nach rechts. An der rechten Ecke purzeln alle
+  hinunter, landen weich im Schnee und laufen unten nach links aus dem Bild.
+  Wird das Fenster aktiviert, stieben sie in alle Richtungen davon.
 - ⛄ **Zwei Kinder** rollen Schneekugeln, stapeln einen Schneemann, dekorieren
   ihn mit Karotte, Schal und Zylinder und jubeln danach. Zwischendurch
   spazieren sie auch einfach so über die Schneedecke.
 - 👩‍❤️‍👨 **Erwachsene & Schneefrau:** Nach den Kindern bauen zwei Erwachsene
-  neben dem Schneemann eine Schneefrau, gehen wieder weg – dann tanzen die
-  beiden Schnee-Leute miteinander, mit Wippen, Herz und Glitzer.
+  neben dem Schneemann eine Schneefrau mit roter Zipfelmütze, rotem
+  gepunktetem Schal, Kohleknöpfen und Karottennase. Danach gehen sie wieder weg
+  – dann tanzen die beiden Schnee-Leute miteinander, mit Wippen, Herz und
+  Glitzer.
 - 🎄 **Tannenbaum & Geschenke:** Rechts unten stellen zwei Erwachsene einen
-  Tannenbaum auf. Später kommen die Kinder dazu und schmücken ihn gemeinsam mit
+  Tannenbaum auf und bleiben danach beim Baum. Nach einer Weile kommen die
+  Kinder langsam und versetzt dazu; gemeinsam schmücken sie den Baum mit
   rot-goldenen Kugeln, gold-roten Bändern und einer warmweißen Lichterkette;
   zum Schluss setzen sie einen goldenen Stern auf die Spitze. Danach spielen die
   Kinder im Schnee, während die Erwachsenen Geschenke in verschiedenen Größen
   unter den Baum legen.
-- 🎅 **Der Weihnachtsmann** fliegt mit Schlitten und drei Rentieren vorbei –
-  inklusive Glitzerstreifen und rot leuchtender Rentiernase. Auf dem Schlitten
-  sitzt ein praller Geschenkesack, aus dem oben bunte Päckchen schauen. Ab und
-  zu purzeln genau drei Geschenke heraus: Der Schlitten stoppt, der
-  Weihnachtsmann springt hinaus, sammelt sie gemütlich mit einer kurzen Pause
-  pro Geschenk ein und schwebt betont langsam zurück. Kaum sitzt er wieder,
-  schwingt er die Zügel, die Rentiere galoppieren an, er ruft „HoHoHo!“ und
-  grinst zufrieden. Während er unterwegs ist, genehmigen sich die Rentiere eine
-  Pause: das vordere raucht eine Zigarre, das mittlere setzt sich in die Luft
-  und trinkt Kaffee, das Leitrentier greift zur Schnapsflasche und lallt beim
-  Weiterfliegen noch ein paar Hickser vor sich hin.
+- 🎅 **Der Weihnachtsmann** fliegt mit einem rot-grünen Schlitten und vier
+  gestaffelten Rentieren vorbei – inklusive Glitzerstreifen, goldenen Kufen und
+  grün-blauen Leinen mit Goldringen. Das Leitrentier trägt eine rot leuchtende
+  Nase. Auf dem Schlitten sitzt ein praller grüner Geschenkesack mit goldenem
+  Zugband und Schneeflocken. Ab und zu purzeln genau drei Geschenke heraus: Der
+  Schlitten stoppt, der Weihnachtsmann springt hinaus, sammelt sie gemütlich mit
+  einer kurzen Pause pro Geschenk ein und schwebt betont langsam zurück. Kaum
+  sitzt er wieder, schwingt er die Zügel, die Rentiere galoppieren an, er ruft
+  „HoHoHo!“ und grinst zufrieden. Während er unterwegs ist, genehmigen sich die
+  Rentiere eine Pause: das erste am Schlitten raucht eine Zigarre, das zweite
+  trinkt Kaffee, das dritte greift zur Schnapsflasche und lallt beim
+  Weiterfliegen noch ein paar Hickser vor sich hin; das Leitrentier bleibt
+  nüchtern.
 - 🚛 **Der Schneepflug** fährt über den unteren Bildschirmrand, schiebt die
   Schneedecke vor sich her und wirbelt Schnee auf. Er erscheint nur, wenn
   unten keine Figur mehr unterwegs ist; ist die Bahn besetzt, wartet er und
@@ -185,7 +194,7 @@ Rechtsklick auf das Schneeflocken-Symbol im Infobereich der Taskleiste:
 | --- | --- |
 | **Schneefall** | Overlay an/aus |
 | **Intensität** | Leicht, Normal, Stark, Schneesturm |
-| **Effekte** | Tiere (inkl. Rentierherden, Schneeeule und Eisbären-Familie), Weihnachtsmann, Schneemann, Tannenbaum, Schneepflug, Windböen einzeln schalten |
+| **Effekte** | Tiere (inkl. Rentierherden, Pinguine, Schneeeule und Eisbären-Familie), Weihnachtsmann, Schneemann, Tannenbaum, Schneepflug, Windböen einzeln schalten |
 | **Himmel & Frost** | Mond, Sterne, Frost-Ecken, Bodendunst |
 | **Nach Updates suchen** | Prüft GitHub und installiert nur geänderte Dateien |
 | **Desktop-Verknüpfung anlegen** | Legt eine Verknüpfung mit Schneeflocken-Symbol an |
@@ -235,9 +244,11 @@ Doppelklick auf das Tray-Symbol schaltet den Schneefall ebenfalls um.
   100 % blinkt 5 Sekunden eine Girlande aus großen, bunten Lämpchen um das
   Fenster; danach schmilzt alles und das Spiel beginnt von vorn. Ein Klick ins
   Fenster lässt das Eis sofort verschwinden.
-- **Yeti & Tier-Schleife:** Die Tier-Auftritte laufen in einer gemischten
-  Schleife aus Fuchs, Hase und Yeti. Jede Runde enthält genau einen Yeti. Er
-  stapft langsam über die Schneedecke, bleibt in der Bildmitte stehen, winkt
+- **Tier- und Menschen-Regie:** Tiere und Menschen wechseln sich ab; solange
+  eine Szene läuft, beginnt keine neue. Zu den Tier-Auftritten gehören Fuchs,
+  Hase, Yeti, Eisbären-Familie, Rentierherden am Boden und in der Luft,
+  Schneeeule und Pinguine. Der Yeti stapft langsam über die Schneedecke, bleibt
+  in der Bildmitte stehen, winkt
   und lässt seine Lichterkette um den Oberkörper aufleuchten – warmes Gelb,
   Rot, Grün, Blau, Orange und Pink. Dabei wirbelt er etwas Schnee auf und
   hinterlässt große, breite Fußspuren mit drei Zehen.
@@ -247,6 +258,12 @@ Doppelklick auf das Tray-Symbol schaltet den Schneefall ebenfalls um.
   und hinterlässt beim Abheben eine kleine Schneewolke. Ohne geöffnetes
   Fenster dreht sie zwei bis drei elliptische Schleifen über dem Desktop und
   verschwindet anschließend aus dem Bild.
+- **Pinguine:** Auf der oberen Schneekante eines inaktiven Fensters watschelt
+  eine Gruppe von zwei oder drei Pinguinen von links nach rechts. An der
+  rechten Fensterecke verlieren sie den Halt, purzeln mit einer kleinen
+  Schneewolke auf die Schneedecke und laufen dort nach links aus dem Bild.
+  Wird das Fenster in der Zwischenzeit aktiviert, erschrecken sie und stieben
+  in alle Richtungen davon.
 - **Eisbären-Familie:** Frau Eisbär zieht mit zwei Jungen über die Schneedecke.
   Die Jungen folgen versetzt, hoppeln zwischendurch und tragen zur
   Unterscheidung einen blauen bzw. rosa Schal; das Mädchen zusätzlich eine rosa
@@ -264,18 +281,20 @@ Doppelklick auf das Tray-Symbol schaltet den Schneefall ebenfalls um.
   Abdruck bleibt noch eine Weile liegen.
 - **Schneefrau & Tanz:** Sind die Kinder fertig, kommen zwei Erwachsene von den
   Bildschirmrändern, rollen Kugeln und bauen neben dem Schneemann eine
-  Schneefrau mit Schal, Strickmütze, Wimpern und Karottennase. Danach gehen die
-  Erwachsenen wieder weg. Sobald sie außer Sicht sind, wippen und lehnen sich
-  Schneemann und Schneefrau im Takt zueinander, ein Herz und Glitzer erscheinen.
+  Schneefrau mit roter Zipfelmütze, rotem gepunktetem Schal, schwarzen
+  Knopfaugen, Kohleknöpfen und Karottennase. Danach gehen die Erwachsenen
+  wieder weg. Sobald sie außer Sicht sind, wippen und lehnen sich Schneemann
+  und Schneefrau im Takt zueinander, ein Herz und Glitzer erscheinen.
   Erst nach dem Tanz beginnt der Schneemann langsam zu schmelzen.
 - **Tannenbaum & Geschenke:** Zwei Erwachsene tragen rechts unten einen
   Tannenbaum heran, richten ihn unter einer kleinen Schneewolke auf und jubeln.
-  Später kehren sie zurück; gleichzeitig kommen die Kinder von links dazu. Der
-  Baum bekommt nacheinander gold-rote Bänder, eine warmweiße Lichterkette,
-  rot-goldene Kugeln und einen goldenen Stern auf der Spitze. Danach toben die
-  Kinder links vom Baum im Schnee, während die Erwachsenen sechs
-  unterschiedlich große Geschenke mit Schleifen darunter verteilen. Zum Schluss
-  verlassen alle das Bild, der geschmückte Baum bleibt noch stehen.
+  Danach bleiben sie beim Baum. Nach einer Weile kommen die Kinder langsam und
+  versetzt von links dazu; dann schmücken alle gemeinsam den Baum nacheinander
+  mit gold-roten Bändern, einer warmweißen Lichterkette, rot-goldenen Kugeln und
+  einem goldenen Stern auf der Spitze. Danach toben die Kinder links vom Baum im
+  Schnee, während die Erwachsenen sechs unterschiedlich große Geschenke mit
+  Schleifen darunter verteilen. Zum Schluss verlassen alle das Bild, der
+  geschmückte Baum bleibt noch stehen.
 - **Teilchen:** Drei Tiefenebenen mit unterschiedlicher Größe, Fallgeschwindigkeit
   und Windempfindlichkeit erzeugen räumliche Tiefe. Flocken prallen auf die
   Schneedecke und tragen lokal etwas Schnee auf.
@@ -290,8 +309,8 @@ Doppelklick auf das Tray-Symbol schaltet den Schneefall ebenfalls um.
   Kaffeetasse, Zigarre, Schnapsflasche und kleinen Rauchwolken.
 - **Pflug & Figuren:** Der Schneepflug reserviert sich eine eigene Passage und
   startet erst, wenn unten keine Figur mehr zu sehen ist – kein Fuchs, Hase,
-  keine Eisbären-Familie, keine Rentierherde, keine spazierenden Kinder, kein
-  aktiver Schneemann-Bau,
+  keine Eisbären-Familie, keine Rentierherde, keine Pinguine, keine
+  spazierenden Kinder, kein aktiver Schneemann-Bau,
   kein Tanz der Schnee-Leute, keine Menschen am Tannenbaum und kein
   Weihnachtsmann, der gerade Geschenke einsammelt. Solange er wartet
   oder fährt, kommen keine neuen Bodenfiguren dazu; der Weihnachtsmann wartet
@@ -351,9 +370,10 @@ src/js/snow.js          Schneeflocken in drei Ebenen
 src/js/scenery.js       Mond, Sterne, Dunst, Frost
 src/js/director.js      Regie für alle Auftritte
 src/js/actors/          Fuchs, Hase, Yeti mit Lichterkette, Schneeeule,
-                        Eisbären-Familie, Rentiere, Weihnachtsmann (fliegt &
-                        sammelt), Schneemann & Schneefrau, spazierende Kinder,
-                        Tannenbaum mit Schmuck & Geschenken, Pflug
+                        Pinguine, Eisbären-Familie, Rentiere, Weihnachtsmann
+                        (fliegt & sammelt), Schneemann & Schneefrau,
+                        spazierende Kinder, Tannenbaum mit Schmuck & Geschenken,
+                        Pflug
 src/js/draw.js          Zeichenhelfer
 src/js/sprites.js       vorgerenderte Flocken und Frost
 tools/smoke.mjs         Simulationstest ohne Fenster
@@ -379,8 +399,9 @@ tools/watch-test.cjs    Test der Fenster-Erkennung
 npm test
 ```
 
-Simuliert 200 Sekunden und prüft Schneedecke, Figuren, Wind und Zeichenpfade
-ohne ein echtes Fenster zu öffnen. Außerdem wird geprüft, dass der Schneepflug
+Simuliert 720 Sekunden und prüft Schneedecke, Figuren, Wind und Zeichenpfade
+ohne ein echtes Fenster zu öffnen. Außerdem wird geprüft, dass Tiere und
+Menschen nie gleichzeitig auf dem Bildschirm sind, dass der Schneepflug
 nur bei freier Bahn startet und nie gleichzeitig mit Figuren unterwegs ist,
 dass er dabei die ganze Schneedecke und alle Fensterhaufen wegräumt,
 dass übervolle Fensterkanten
@@ -404,13 +425,17 @@ seine Lichterkette, bleibt für die Show stehen, hinterlässt große Fußspuren
 und verlässt den Bildschirm. Die Schneeeule wird in beiden Varianten geprüft:
 Sie findet eine offene Fensterkante, setzt sich auf den Fensterschnee, bleibt
 rund 10 Sekunden sitzen und fliegt danach davon; ohne Fenster dreht sie zwei
-bis drei Schleifen und verschwindet aus dem Bild. Die Eisbären-Familie wird
+bis drei Schleifen und verschwindet aus dem Bild. Die Pinguine werden auf einem
+inaktiven Fenster geprüft: Sie starten auf der Kante, watscheln nach rechts,
+fallen an der Ecke herunter und laufen unten nach links hinaus; beim Aktivieren
+des Fensters stieben sie mit Schwung auseinander. Die Eisbären-Familie wird
 ebenfalls separat geprüft: Sie steckt in der Tier-Schleife, besteht aus Mutter
 und zwei Jungen (männlich/weiblich), läuft gemeinsam durchs Bild, die Jungen
 hoppeln, und beide Pfotengrößen bleiben als Spuren im Schnee. Die
 Tannenbaum-Szene wird separat durchgespielt: Aufstellen rechts unten,
-gemeinsames Schmücken mit allen Kugeln, Stern auf der Spitze, spielende Kinder
-und sechs unterschiedlich große Geschenke unter dem Baum.
+Erwachsene warten am Baum, die Kinder kommen später dazu, gemeinsames Schmücken
+mit allen Kugeln, Stern auf der Spitze, spielende Kinder und sechs
+unterschiedlich große Geschenke unter dem Baum.
 
 Zusätzlich prüft `tools/display-test.mjs` die Fenstergrenzen: Bei sichtbarer
 Taskleiste endet das Overlay darüber, bei automatisch ausgeblendeter Taskleiste

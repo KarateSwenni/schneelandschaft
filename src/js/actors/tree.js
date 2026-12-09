@@ -30,20 +30,21 @@ const T = {
   arrive: 2.6,
   place: 4.2,
   cheer: 6.6,
-  leave: 8.4,
 
-  returnStart: 16.0,
-  returnEnd: 19.2,
-  decorate: 20.0,
-  ribbon: 21.0,
-  lights: 23.0,
-  star: 29.0,
-  play: 32.0,
-  gifts: 35.0,
-  giftsEnd: 46.0,
-  grownupsLeave: 50.0,
-  kidsLeave: 54.0,
-  end: 58.0,
+  // Nach dem Aufstellen bleiben die Erwachsenen am Baum. Die Kinder kommen
+  // langsam und versetzt dazu, erst danach wird gemeinsam geschmueckt.
+  kidsStart: 8.0,
+  kidsArrive: 20.0,
+  decorate: 20.5,
+  ribbon: 21.5,
+  lights: 23.5,
+  star: 30.0,
+  play: 33.0,
+  gifts: 36.0,
+  giftsEnd: 47.0,
+  grownupsLeave: 52.0,
+  kidsLeave: 56.0,
+  end: 60.0,
 
   linger: 240,
   fade: 14,
@@ -273,7 +274,7 @@ export class ChristmasTree {
     }
     this.decorated = t >= T.star;
     this.starOnTop = t >= T.star;
-    this.kidsDecorating = t >= T.returnEnd && t < T.play;
+    this.kidsDecorating = t >= T.kidsArrive && t < T.play;
     this.kidsPlaying = t >= T.play && t < T.end;
     this.ornamentsRevealed = this.ornaments.filter(
       (o) => t >= o.reveal
@@ -300,48 +301,50 @@ export class ChristmasTree {
       aB.dir = -1;
       aA.walk = true;
       aB.walk = true;
-    } else if (t < T.leave) {
+    } else if (t < T.kidsArrive) {
+      // Nach dem Aufstellen bleiben beide beim Baum und warten auf die
+      // Kinder. Zum Jubeln heben sie kurz die Arme, danach schauen sie
+      // erwartungsvoll nach links, wo die Kinder herankommen.
       const pushing = t >= T.place - 0.9 && t < T.cheer;
       const shuffle = pushing ? Math.sin(t * 3.6) * 2 * s : 0;
-      aA.x = this.treeX - 52 * s - shuffle;
-      aB.x = this.treeX + 52 * s + shuffle;
-      aA.dir = 1;
+      const settle = easeInOutCubic(
+        clamp((t - T.cheer - 2.4) / 2.6, 0, 1)
+      );
+      const waiting = t >= T.cheer + 2.4;
+      const swayA = waiting ? Math.sin(t * 0.9) * 2.2 * s : 0;
+      const swayB = waiting ? Math.cos(t * 0.8 + 0.6) * 2.2 * s : 0;
+      aA.x =
+        lerp(this.treeX - 52 * s, this.treeX - 64 * s, settle) -
+        shuffle +
+        swayA;
+      aB.x =
+        lerp(this.treeX + 52 * s, this.treeX + 60 * s, settle) +
+        shuffle +
+        swayB;
+      aA.dir = waiting ? -1 : 1;
       aB.dir = -1;
       aA.push = pushing;
       aB.push = pushing;
-      aA.cheer = t >= T.cheer && t < T.leave;
+      aA.cheer = t >= T.cheer && t < T.cheer + 2.4;
       aB.cheer = aA.cheer;
       aA.walk = false;
       aB.walk = false;
-    } else if (t < T.returnStart) {
-      const p = clamp((t - T.leave) / 3.0, 0, 1);
-      const e = easeInOutCubic(p);
-      aA.x = lerp(this.treeX - 52 * s, -130, e);
-      aB.x = lerp(this.treeX + 52 * s, this.scene.W + 130, e);
-      aA.dir = -1;
-      aB.dir = 1;
-      aA.walk = p < 1;
-      aB.walk = p < 1;
-    } else if (t < T.returnEnd) {
-      const p = easeOutCubic(
-        (t - T.returnStart) / (T.returnEnd - T.returnStart)
-      );
-      aA.x = lerp(-130, this.treeX - 62 * s, p);
-      aB.x = lerp(this.scene.W + 130, this.treeX + 58 * s, p);
-      aA.dir = 1;
-      aB.dir = -1;
-      aA.walk = true;
-      aB.walk = true;
     } else if (t < T.grownupsLeave) {
       if (t < T.gifts) {
+        // Gemeinsam mit den Kindern schmuecken.
+        const p = easeInOutCubic(
+          clamp((t - T.kidsArrive) / 1.8, 0, 1)
+        );
+        const offA = lerp(64, 68, p);
+        const offB = lerp(60, 55, p);
         const shuffle = Math.sin(t * 3.1) * 1.6 * s;
-        aA.x = this.treeX - 62 * s - shuffle;
-        aB.x = this.treeX + 58 * s + shuffle;
+        aA.x = this.treeX - offA * s - shuffle;
+        aB.x = this.treeX + offB * s + shuffle;
         aA.dir = 1;
         aB.dir = -1;
-        aA.push = true;
-        aB.push = true;
-        aA.cheer = t >= T.decorate && t < T.star + 2;
+        aA.push = t >= T.decorate;
+        aB.push = t >= T.decorate;
+        aA.cheer = t >= T.star && t < T.star + 2.4;
         aB.cheer = aA.cheer;
         aA.walk = false;
         aB.walk = false;
@@ -372,32 +375,31 @@ export class ChristmasTree {
     }
 
     // --- Kinder -----------------------------------------------------------
-    if (t < T.returnStart) {
+    if (t < T.kidsStart) {
       kA.x = -200;
       kB.x = -280;
       kA.dir = 1;
       kB.dir = 1;
       kA.walk = false;
       kB.walk = false;
-    } else if (t < T.returnEnd) {
-      const p = easeOutCubic(
-        (t - T.returnStart) / (T.returnEnd - T.returnStart)
-      );
-      kA.x = lerp(-200, this.treeX - 112 * s, p);
-      kB.x = lerp(-280, this.treeX - 74 * s, p);
+    } else if (t < T.kidsArrive) {
+      // Die Kinder kommen langsam und versetzt von links zum Baum. Die
+      // Erwachsenen warten in der Zwischenzeit dort auf sie.
+      const speedA = 90 + this.scene.W * 0.03;
+      const speedB = 80 + this.scene.W * 0.026;
+      this.stepPerson(kA, this.treeX - 140 * s, dt, speedA);
+      this.stepPerson(kB, this.treeX - 105 * s, dt, speedB);
       kA.dir = 1;
       kB.dir = 1;
-      kA.walk = true;
-      kB.walk = true;
     } else if (t < T.play) {
-      const shuffle = Math.sin(t * 3.4) * 2.2 * s;
-      kA.x = this.treeX - 112 * s - shuffle;
-      kB.x = this.treeX - 74 * s + shuffle;
+      // Gemeinsam schmuecken: die Kinder ruecken langsam an ihre Plaetze
+      // links vom Baum und wippen im Takt.
+      const pushing = t >= T.decorate && t < T.star;
+      const shuffle = pushing ? Math.sin(t * 3.4) * 2.2 * s : 0;
+      this.stepPerson(kA, this.treeX - 140 * s - shuffle, dt, 140);
+      this.stepPerson(kB, this.treeX - 105 * s + shuffle, dt, 125);
       kA.dir = 1;
       kB.dir = 1;
-      kA.walk = false;
-      kB.walk = false;
-      const pushing = t < T.star;
       kA.push = pushing;
       kB.push = pushing;
       const cheering = t >= T.star && t < T.star + 2;

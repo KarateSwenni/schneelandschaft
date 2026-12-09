@@ -276,6 +276,7 @@ async function main() {
       santaDir: santa.dir,
       santaX: santa.x,
       santaY: santa.baseY,
+      santaScale: santa.scale,
       plowDir: plow.dir,
       plowX: plow.x,
       snowmanX: builder.siteX,
@@ -290,11 +291,24 @@ async function main() {
     [showcase.snowmanX - 190, 1080 - 320, 380, 300],
     3
   );
+  const rigLeft =
+    showcase.santaDir > 0
+      ? showcase.santaX - 100 * showcase.santaScale
+      : showcase.santaX - 400 * showcase.santaScale;
+  const rigRight =
+    showcase.santaDir > 0
+      ? showcase.santaX + 400 * showcase.santaScale
+      : showcase.santaX + 100 * showcase.santaScale;
   await captureCrop(
     cdp,
     '07-weihnachtsmann.png',
-    [showcase.santaX - 300, showcase.santaY - 180, 760, 300],
-    2
+    [
+      rigLeft - 20,
+      showcase.santaY - 120 * showcase.santaScale,
+      rigRight - rigLeft + 40,
+      180 * showcase.santaScale,
+    ],
+    1.6
   );
   await captureCrop(cdp, '08-pflug.png', [showcase.plowX - 180, 1080 - 220, 520, 220], 2);
 
@@ -1500,6 +1514,134 @@ async function main() {
       '35-eisbaeren-familie.png',
       [bearPreview.x, bearPreview.y, bearPreview.w, bearPreview.h],
       2.1
+    );
+  }
+
+  // Pinguine watscheln ueber die Kante eines inaktiven Fensters.
+  const penguinPreview = await cdp.eval(`(async () => {
+    const s = window.__schneeScene;
+    const { PenguinWalk } = await import('schnee://app/js/actors/penguin.js');
+
+    s.actors.length = 0;
+    s.powder.length = 0;
+    s.ice.length = 0;
+    s.surfaces.piles.length = 0;
+    s.surfaces.footprints.length = 0;
+    s.surfaces.windows.clear();
+    s.surfaces.windowRects.length = 0;
+    s.director.effects = {
+      animals: false,
+      santa: false,
+      snowman: false,
+      tree: false,
+      plow: false,
+      wind: false,
+    };
+
+    const win = {
+      id: 801,
+      x: Math.round(s.W * 0.14),
+      y: Math.round(s.H * 0.28),
+      w: Math.round(s.W * 0.68),
+      h: Math.round(s.H * 0.3),
+    };
+    s.setWindows({ sw: s.W, sh: s.H, wins: [win] });
+    const surf = s.surfaces.windows.get(801);
+    const walk = new PenguinWalk(s, surf, 3);
+    s.actors.push(walk);
+    for (let i = 0; i < 4 * 60; i++) s.update(1 / 60);
+    s.draw();
+
+    const first = walk.penguins[0];
+    return {
+      ok: true,
+      x: first.x - 170,
+      y: surf.y - 95,
+      w: 430,
+      h: 260,
+      state: first.state,
+      count: walk.penguins.length,
+      surfaceX: Math.round(surf.x0),
+      surfaceY: Math.round(surf.y),
+    };
+  })()`);
+  console.log('Pinguine auf dem Fenster:', penguinPreview);
+  if (penguinPreview && penguinPreview.ok) {
+    await captureCrop(
+      cdp,
+      '36-pinguine-fenster.png',
+      [
+        penguinPreview.x,
+        penguinPreview.y,
+        penguinPreview.w,
+        penguinPreview.h,
+      ],
+      2.2
+    );
+  }
+
+  // Wird das Fenster aktiviert, stieben die Pinguine auseinander.
+  const penguinFleePreview = await cdp.eval(`(async () => {
+    const s = window.__schneeScene;
+    const { PenguinWalk } = await import('schnee://app/js/actors/penguin.js');
+
+    s.actors.length = 0;
+    s.powder.length = 0;
+    s.ice.length = 0;
+    s.surfaces.piles.length = 0;
+    s.surfaces.footprints.length = 0;
+    s.surfaces.windows.clear();
+    s.surfaces.windowRects.length = 0;
+    s.director.effects = {
+      animals: false,
+      santa: false,
+      snowman: false,
+      tree: false,
+      plow: false,
+      wind: false,
+    };
+
+    const win = {
+      id: 802,
+      x: Math.round(s.W * 0.16),
+      y: Math.round(s.H * 0.26),
+      w: Math.round(s.W * 0.62),
+      h: Math.round(s.H * 0.3),
+    };
+    s.setWindows({ sw: s.W, sh: s.H, wins: [win] });
+    const surf = s.surfaces.windows.get(802);
+    const walk = new PenguinWalk(s, surf, 3);
+    s.actors.push(walk);
+    for (let i = 0; i < 4 * 60; i++) s.update(1 / 60);
+
+    // Fenster aktivieren: die Gruppe flieht in alle Richtungen.
+    s.setWindows({ sw: s.W, sh: s.H, active: 802, wins: [win] });
+    for (let i = 0; i < 0.45 * 60; i++) s.update(1 / 60);
+    s.draw();
+
+    const cx = walk.penguins.reduce((sum, p) => sum + p.x, 0) / walk.penguins.length;
+    return {
+      ok: true,
+      x: cx - 250,
+      y: surf.y - 130,
+      w: 520,
+      h: 330,
+      escaped: walk.escaped,
+      states: walk.penguins.map((p) => p.state),
+    };
+  })()`);
+  console.log('Pinguine fliehen:', penguinFleePreview);
+  if (penguinFleePreview && penguinFleePreview.ok) {
+    await captureCrop(
+      cdp,
+      '37-pinguine-flucht.png',
+      [
+        penguinFleePreview.x,
+        penguinFleePreview.y,
+        penguinFleePreview.w,
+        penguinFleePreview.h,
+      ],
+      2.0
     );
   }
 
