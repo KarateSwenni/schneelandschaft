@@ -1,7 +1,7 @@
 {
   "name": "schneelandschaft",
   "productName": "Schneelandschaft",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Winter-Overlay fuer den Windows-Desktop: fallender Schnee, Tiere inklusive Eisbaeren-Familie, Schneemann, Weihnachtsmann und Schneepflug.",
   "main": "main.js",
   "private": true,
@@ -17,7 +17,7 @@
     "postinstall": "node node_modules/electron/install.js",
     "start": "electron .",
     "dev": "electron . --dev",
-    "test": "node tools/smoke.mjs && node tools/update-test.mjs",
+    "test": "node tools/smoke.mjs && node tools/display-test.mjs && node tools/update-test.mjs",
     "test:update": "node tools/update-test.mjs",
     "preview": "node tools/preview.cjs",
     "icon": "node tools/make-icon.cjs",

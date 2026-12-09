@@ -18,6 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { snowflakeIcon } = require('./icon');
+const { overlayBounds } = require('./display');
 const { WindowWatcher } = require('./windows-watcher');
 const { checkForUpdate } = require('./updater');
 
@@ -121,6 +122,7 @@ let quitting = false;
 let updateBusy = false;
 let updateRestartPending = false;
 let startupUpdateTimer = null;
+let boundsTimer = null;
 
 // ---------------------------------------------------------------------------
 // Einstellungen
@@ -176,9 +178,7 @@ function saveSettings() {
 // ---------------------------------------------------------------------------
 
 function displayBounds() {
-  const display = screen.getPrimaryDisplay();
-  const b = display.bounds;
-  return { x: b.x, y: b.y, width: b.width, height: b.height };
+  return overlayBounds(screen.getPrimaryDisplay());
 }
 
 function createOverlay() {
@@ -212,9 +212,9 @@ function createOverlay() {
     },
   });
 
-  // Windows begrenzt transparente Fenster beim Erzeugen auf den Arbeitsbereich
-  // (also ohne Taskleiste). Nach dem Erzeugen laesst sich die volle Groesse
-  // setzen, damit der Schnee auch auf der Taskleiste liegen bleibt.
+  // Das Fenster endet an der Taskleiste. Bei automatisch ausgeblendeter
+  // Taskleiste ist der Arbeitsbereich der volle Bildschirm, sodass die
+  // Landschaft bis zur unteren Bildschirmkante reicht.
   win.setBounds(bounds, false);
 
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -719,10 +719,30 @@ if (!gotLock) {
       log(`Tastenkürzel: ${err.message}`);
     }
 
-    const replaceOverlay = () => {
+    const applyOverlayBounds = () => {
       if (!win || win.isDestroyed()) return;
-      win.setBounds(displayBounds());
+      const next = displayBounds();
+      const current = win.getBounds();
+      if (
+        current.x === next.x &&
+        current.y === next.y &&
+        current.width === next.width &&
+        current.height === next.height
+      ) {
+        return;
+      }
+      win.setBounds(next);
       if (lastRects) sendRects(lastRects);
+    };
+
+    // Kurzzeitig eingeblendete Auto-Hide-Taskleisten sollen die Szene nicht
+    // neu aufbauen: erst uebernehmen, wenn die Groesse stabil bleibt.
+    const replaceOverlay = () => {
+      if (boundsTimer) clearTimeout(boundsTimer);
+      boundsTimer = setTimeout(() => {
+        boundsTimer = null;
+        applyOverlayBounds();
+      }, 800);
     };
     screen.on('display-metrics-changed', replaceOverlay);
     screen.on('display-added', replaceOverlay);
@@ -740,6 +760,10 @@ if (!gotLock) {
     if (startupUpdateTimer) {
       clearTimeout(startupUpdateTimer);
       startupUpdateTimer = null;
+    }
+    if (boundsTimer) {
+      clearTimeout(boundsTimer);
+      boundsTimer = null;
     }
     if (watcher) watcher.stop();
     globalShortcut.unregisterAll();

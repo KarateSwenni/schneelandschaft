@@ -29,7 +29,7 @@ const APP_ZIP = path.join(DIST, 'Schneelandschaft-app.zip');
 const MANIFEST = path.join(DIST, 'manifest.json');
 const ELECTRON_DIST = path.join(ROOT, 'node_modules', 'electron', 'dist');
 
-const APP_FILES = ['main.js', 'preload.js', 'updater.js', 'icon.js', 'windows-watcher.js'];
+const APP_FILES = ['main.js', 'preload.js', 'updater.js', 'icon.js', 'display.js', 'windows-watcher.js'];
 const ICO = path.join(ROOT, 'assets', 'schneeflocke.ico');
 const APP_DIRS = ['src', 'scripts'];
 

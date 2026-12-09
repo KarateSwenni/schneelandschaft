@@ -1,7 +1,7 @@
 # Schneelandschaft ❄️
 
 Ein transparentes Winter-Overlay für den Windows-Desktop. Der Schnee fällt
-mit Physik, bleibt auf der Taskleiste und auf Fensteroberkanten liegen,
+mit Physik, bleibt auf Fensteroberkanten liegen,
 weht bei Wind zu Verwehungen zusammen – und ab und zu passiert etwas:
 
 - 🦊 **Fuchs & Hase** laufen über den Schnee und hinterlassen Fußspuren.
@@ -69,8 +69,9 @@ weht bei Wind zu Verwehungen zusammen – und ab und zu passiert etwas:
   die Simulation läuft im Hintergrund weiter.
 
 Das Overlay ist **durchklickbar** – du kannst ganz normal weiterarbeiten.
-Es liegt über allem, auch über der Taskleiste, und lässt sich über das
-Tray-Symbol jederzeit ausschalten.
+Es endet an der Taskleiste; ist die Taskleiste automatisch ausgeblendet,
+reicht die Landschaft bis zur unteren Bildschirmkante. Über das Tray-Symbol
+lässt sie sich jederzeit ausschalten.
 
 ![Vorschau der Schneelandschaft](tools/vorschau.png)
 
@@ -338,6 +339,7 @@ main.js                 Electron-Hauptprozess (Overlay, Tray, Autostart)
 updater.js              Update-Prüfung, SHA-256-Manifest, nur geänderte Dateien
 preload.js              schmale IPC-Brücke
 icon.js                 erzeugt das Tray-Icon zur Laufzeit (PNG)
+display.js              Overlay-Bereich über der Taskleiste
 assets/schneeflocke.ico Schneeflocken-Symbol für die Desktop-Verknüpfung
 windows-watcher.js      startet/hält den PowerShell-Fenster-Scanner
 scripts/windows.ps1     Fenster-Enumeration über Win32/DWM
@@ -355,6 +357,7 @@ src/js/actors/          Fuchs, Hase, Yeti mit Lichterkette, Schneeeule,
 src/js/draw.js          Zeichenhelfer
 src/js/sprites.js       vorgerenderte Flocken und Frost
 tools/smoke.mjs         Simulationstest ohne Fenster
+tools/display-test.mjs  Test der Overlay-Grenzen (Taskleiste)
 tools/update-test.mjs   Test der Update-Prüfung mit lokalem Release-Server
 tools/make-icon.cjs     erzeugt assets/schneeflocke.ico neu
 tools/preview.cjs       Screenshot-/Vorschauwerkzeug
@@ -408,6 +411,11 @@ hoppeln, und beide Pfotengrößen bleiben als Spuren im Schnee. Die
 Tannenbaum-Szene wird separat durchgespielt: Aufstellen rechts unten,
 gemeinsames Schmücken mit allen Kugeln, Stern auf der Spitze, spielende Kinder
 und sechs unterschiedlich große Geschenke unter dem Baum.
+
+Zusätzlich prüft `tools/display-test.mjs` die Fenstergrenzen: Bei sichtbarer
+Taskleiste endet das Overlay darüber, bei automatisch ausgeblendeter Taskleiste
+reicht es bis zur unteren Bildschirmkante, und bei seitlicher oder oberer
+Taskleiste bleibt das Fenster in voller Bildschirmgröße.
 
 Zusätzlich prüft `tools/update-test.mjs` die Update-Mechanik mit einem lokalen
 Release-Server: neue/geänderte/entfernte Dateien, unveränderte Dateien bleiben
