@@ -25,11 +25,12 @@ weht bei Wind zu Verwehungen zusammen – und ab und zu passiert etwas:
   hinunter, landen weich im Schnee und laufen unten nach links aus dem Bild.
   Wird das Fenster aktiviert, stieben sie in alle Richtungen davon.
 - ⛄ **Zwei Kinder** rollen Schneekugeln, stapeln einen Schneemann, dekorieren
-  ihn mit Karotte, Schal und Zylinder und jubeln danach. Zwischendurch
+  ihn mit Karottennase, gepunktetem Schal, roter Strickmütze mit weißem Rand
+  und Bommel sowie gegabelten Zweigarmen und jubeln danach. Zwischendurch
   spazieren sie auch einfach so über die Schneedecke.
 - 👩‍❤️‍👨 **Erwachsene & Schneefrau:** Nach den Kindern bauen zwei Erwachsene
-  neben dem Schneemann eine Schneefrau mit roter Zipfelmütze, rotem
-  gepunktetem Schal, Kohleknöpfen und Karottennase. Danach gehen sie wieder weg
+  neben dem Schneemann eine Schneefrau mit Strickmütze, rotem gepunktetem
+  Schal, Kohleknöpfen und Karottennase. Danach gehen sie wieder weg
   – dann tanzen die beiden Schnee-Leute miteinander, mit Wippen, Herz und
   Glitzer.
 - 🎄 **Tannenbaum & Geschenke:** Rechts unten stellen zwei Erwachsene einen
@@ -288,8 +289,8 @@ Doppelklick auf das Tray-Symbol schaltet den Schneefall ebenfalls um.
   Abdruck bleibt noch eine Weile liegen.
 - **Schneefrau & Tanz:** Sind die Kinder fertig, kommen zwei Erwachsene von den
   Bildschirmrändern, rollen Kugeln und bauen neben dem Schneemann eine
-  Schneefrau mit roter Zipfelmütze, rotem gepunktetem Schal, schwarzen
-  Knopfaugen, Kohleknöpfen und Karottennase. Danach gehen die Erwachsenen
+  Schneefrau mit roter Strickmütze samt weißem Rand und Bommel, rotem
+  gepunktetem Schal, Kohleaugen, Kohleknöpfen und Karottennase. Danach gehen die Erwachsenen
   wieder weg. Sobald sie außer Sicht sind, wippen und lehnen sich Schneemann
   und Schneefrau im Takt zueinander, ein Herz und Glitzer erscheinen.
   Erst nach dem Tanz beginnt der Schneemann langsam zu schmelzen.
