@@ -104,8 +104,10 @@ const DEFAULT_SETTINGS = {
     wind: true,
   },
   sky: {
+    sun: true,
     moon: true,
     stars: true,
+    clouds: true,
     frost: true,
     haze: true,
   },
@@ -432,8 +434,10 @@ function buildTrayMenu() {
     {
       label: 'Himmel & Frost',
       submenu: [
+        skyItem('sun', 'Sonne'),
         skyItem('moon', 'Mond'),
         skyItem('stars', 'Sterne'),
+        skyItem('clouds', 'Wolken am oberen Rand'),
         skyItem('frost', 'Frost in den Ecken'),
         skyItem('haze', 'Dunst am Boden'),
       ],

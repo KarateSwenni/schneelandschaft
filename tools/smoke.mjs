@@ -367,11 +367,107 @@ for (const actor of testActors) {
     if (actor.dead) break;
   }
 }
-scene.scenery.enabled = { moon: false, stars: false, frost: false, haze: false };
+scene.scenery.enabled = {
+  sun: false,
+  moon: false,
+  stars: false,
+  clouds: false,
+  frost: false,
+  haze: false,
+};
 scene.draw();
-scene.scenery.enabled = { moon: true, stars: true, frost: true, haze: true };
+scene.scenery.enabled = {
+  sun: true,
+  moon: true,
+  stars: true,
+  clouds: true,
+  frost: true,
+  haze: true,
+};
 scene.draw();
 assert(true, 'Zeichnen ohne Ausnahme');
+
+// Himmel: Tag und Nacht teilen sich den Zyklus, Wolken ziehen mit der
+// Schnee-Intensitaet und Sonne/Mond wandern ueber den oberen Bildrand.
+console.log('Pruefe Himmel, Wolken und Tag-/Nachtzyklus ...');
+const skyScene = new Scene(canvas);
+skyScene.resize(1920, 1080, 1);
+skyScene.applySettings(DEFAULT_SETTINGS);
+const sky = skyScene.scenery;
+const cycle = sky.cycleSeconds;
+
+assert(sky.dayAmountAt(0) < 0.01, 'Der Zyklus startet in der Nacht');
+assert(
+  Math.abs(sky.dayAmountAt(cycle * 0.25) - 0.5) < 0.05,
+  'Sonnenaufgang liegt auf der halben Strecke'
+);
+assert(sky.dayAmountAt(cycle * 0.5) > 0.99, 'Mittag ist heller Tag');
+assert(
+  Math.abs(sky.dayAmountAt(cycle * 0.75) - 0.5) < 0.05,
+  'Sonnenuntergang liegt auf der halben Strecke'
+);
+assert(sky.dayAmountAt(cycle * 0.9) < 0.01, 'Die zweite Haelfte ist Nacht');
+
+let daySamples = 0;
+let nightSamples = 0;
+for (let i = 0; i < cycle; i++) {
+  if (sky.dayAmountAt(i) >= 0.5) daySamples++;
+  else nightSamples++;
+}
+assert(
+  Math.abs(daySamples - nightSamples) <= 2,
+  'Tag und Nacht teilen den Zyklus haelftig'
+);
+
+const noonState = sky.skyState(cycle * 0.5);
+const midnightState = sky.skyState(0);
+assert(noonState.day > 0.99 && noonState.night < 0.01, 'Mittags scheint die Sonne');
+assert(
+  Math.abs(noonState.sun.x - skyScene.W * 0.5) < 2,
+  'Die Sonne steht mittags oben in der Bildmitte'
+);
+assert(
+  midnightState.night > 0.99 && midnightState.day < 0.01,
+  'Um Mitternacht stehen Mond und Sterne am Himmel'
+);
+assert(
+  Math.abs(midnightState.moon.x - skyScene.W * 0.5) < 2,
+  'Der Mond steht um Mitternacht oben in der Bildmitte'
+);
+
+assert(sky.clouds.length >= 6, 'Wolken ziehen am oberen Bildrand');
+assert(
+  sky.clouds.every((cloud) => cloud.y < skyScene.H * 0.35),
+  'Die Wolken bleiben im oberen Bildbereich'
+);
+
+sky.setIntensity(0.6);
+const slowBefore = sky.clouds.map((cloud) => cloud.x);
+sky.update(1, 0, 0.6);
+const slowDistance = sky.clouds.reduce(
+  (sum, cloud, i) => sum + (cloud.x - slowBefore[i]),
+  0
+);
+
+sky.setIntensity(2.6);
+const fastBefore = sky.clouds.map((cloud) => cloud.x);
+sky.update(1, 0, 2.6);
+const fastDistance = sky.clouds.reduce(
+  (sum, cloud, i) => sum + (cloud.x - fastBefore[i]),
+  0
+);
+assert(slowDistance > 0, 'Wolken ziehen bei leichter Intensitaet');
+assert(
+  fastDistance > slowDistance * 3.5,
+  'Wolken ziehen bei Schneesturm deutlich schneller'
+);
+
+skyScene.time = cycle * 0.5;
+skyScene.draw();
+skyScene.time = 0;
+skyScene.draw();
+assert(true, 'Himmel zeichnet Tag und Nacht ohne Ausnahme');
+
 
 // Yeti: Tier-Schleife, Lichterkette, Pause und grosse Fussspuren.
 console.log('Pruefe Yeti ...');

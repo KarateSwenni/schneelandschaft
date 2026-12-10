@@ -10,8 +10,10 @@ export const DEFAULT_SETTINGS = {
     wind: true,
   },
   sky: {
+    sun: true,
     moon: true,
     stars: true,
+    clouds: true,
     frost: true,
     haze: true,
   },

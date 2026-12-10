@@ -74,6 +74,13 @@ weht bei Wind zu Verwehungen zusammen – und ab und zu passiert etwas:
   fallen hin, machen einen Schneeengel, stehen auf, hüpfen vor Freude und
   laufen weiter.
 - 💨 **Windböen** schieben den Schnee zur Seite und wirbeln ihn auf.
+- 🌗 **Tag & Nacht:** Ein kompletter Zyklus dauert zehn Minuten; Tag und Nacht
+  nehmen je die Hälfte ein. Tagsüber wandert eine warme Sonne über den oberen
+  Bildrand, nachts stehen Mond und Sterne am Himmel. Der Himmel färbt sich
+  passend von hellem Blau zu tiefem Nachtblau.
+- ☁️ **Wolken:** Weiche Wolkenbänder ziehen am oberen Bildrand entlang. Bei
+  **Leicht** ziehen sie gemächlich, bei **Schneesturm** deutlich schneller.
+  In ihren Lücken blitzen Sonne, Mond und Sterne hervor.
 - 🖥️ **Vollbild-Programme** bekommen freie Bahn: Das Overlay blendet sich aus,
   die Simulation läuft im Hintergrund weiter.
 
@@ -195,7 +202,7 @@ Rechtsklick auf das Schneeflocken-Symbol im Infobereich der Taskleiste:
 | **Schneefall** | Overlay an/aus |
 | **Intensität** | Leicht, Normal, Stark, Schneesturm |
 | **Effekte** | Tiere (inkl. Rentierherden, Pinguine, Schneeeule und Eisbären-Familie), Weihnachtsmann, Schneemann, Tannenbaum, Schneepflug, Windböen einzeln schalten |
-| **Himmel & Frost** | Mond, Sterne, Frost-Ecken, Bodendunst |
+| **Himmel & Frost** | Sonne, Mond, Sterne, Wolken, Frost-Ecken und Bodendunst einzeln schalten |
 | **Nach Updates suchen** | Prüft GitHub und installiert nur geänderte Dateien |
 | **Desktop-Verknüpfung anlegen** | Legt eine Verknüpfung mit Schneeflocken-Symbol an |
 | **Mit Windows starten** | Autostart ein/aus (entfällt in der Portable-Version) |
@@ -295,6 +302,12 @@ Doppelklick auf das Tray-Symbol schaltet den Schneefall ebenfalls um.
   Schnee, während die Erwachsenen sechs unterschiedlich große Geschenke mit
   Schleifen darunter verteilen. Zum Schluss verlassen alle das Bild, der
   geschmückte Baum bleibt noch stehen.
+- **Himmel & Wolken:** Ein zehnminütiger Zyklus blendet zwischen Tag und Nacht
+  über, jeweils fünf Minuten lang. Sonne und Mond wandern auf einer flachen
+  Bahn über den oberen Bildrand; die Sterne funkeln nur nachts. Die Wolken
+  liegen in mehreren Tiefen, werden von einem festen Seed verteilt und ziehen
+  mit der eingestellten Schnee-Intensität. Sie überdecken die Himmelskörper,
+  geben sie in ihren Lücken aber wieder frei.
 - **Teilchen:** Drei Tiefenebenen mit unterschiedlicher Größe, Fallgeschwindigkeit
   und Windempfindlichkeit erzeugen räumliche Tiefe. Flocken prallen auf die
   Schneedecke und tragen lokal etwas Schnee auf.
@@ -367,7 +380,7 @@ src/index.html          Overlay-Seite
 src/js/scene.js         Szene, Update-/Zeichenreihenfolge
 src/js/surfaces.js      Schneedecke, Verwehungen, Fußspuren, Haufen, Eis & Girlanden
 src/js/snow.js          Schneeflocken in drei Ebenen
-src/js/scenery.js       Mond, Sterne, Dunst, Frost
+src/js/scenery.js       Himmel, Sonne/Mond/Sterne, Wolken, Dunst, Frost
 src/js/director.js      Regie für alle Auftritte
 src/js/actors/          Fuchs, Hase, Yeti mit Lichterkette, Schneeeule,
                         Pinguine, Eisbären-Familie, Rentiere, Weihnachtsmann
@@ -389,7 +402,7 @@ tools/watch-test.cjs    Test der Fenster-Erkennung
 - Das Overlay deckt den **primären Monitor** ab. Multi-Monitor mit
   unterschiedlicher Skalierung ist bewusst nicht unterstützt.
 - Bei sehr schwacher Hardware: Intensität auf „Leicht“ stellen und
-  Sternen/Frost abschalten.
+  Sterne/Wolken/Frost abschalten.
 - Der Schneepflug räumt den Boden frei – der Schnee kommt danach langsam
   wieder. Genau wie draußen. 😉
 
@@ -412,6 +425,10 @@ herunterfallen. Der Weihnachtsmann wird zusätzlich dabei beobachtet, wie er
 genau drei Geschenke verliert, in der Luft stoppt, hinausspringt, sie gemütlich
 zu Fuß einsammelt, langsam hochschwebt, im Schlitten die Zügel schwingt,
 „HoHoHo!“ ruft, grinst und weiterfliegt, während das dritte Rentier noch lallt.
+Der Himmel wird auf seinen zehnminütigen Zyklus geprüft: Tag und Nacht sind je
+fünf Minuten lang, Sonne und Mond stehen mittags bzw. um Mitternacht oben in
+der Bildmitte, die Wolken bleiben am oberen Bildrand und ziehen bei
+Schneesturm deutlich schneller als bei leichter Intensität.
 Für die neuen Szenen prüft der Test, dass Fensterschnee Häufchen bildet, Kinder
 darüber stolpern und die komplette Schneeengel-Folge durchlaufen, dass Kinder
 auch ohne Schneemann über den Schnee spazieren und dabei stolpern, jubeln und

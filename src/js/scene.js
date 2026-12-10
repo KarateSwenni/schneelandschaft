@@ -59,6 +59,7 @@ export class Scene {
   applySettings(settings) {
     this.enabled = settings.enabled !== false;
     this.snow.setIntensity(settings.intensity || 1);
+    this.scenery.setIntensity(this.snow.intensity);
     this.director.applyEffects(settings.effects || {});
     this.scenery.applySettings(settings.sky || {});
   }
@@ -163,6 +164,7 @@ export class Scene {
     this.updateWind(dt);
     this.surfaces.update(dt, this.time, this.wind);
     this.snow.update(dt, this.time, this.wind);
+    this.scenery.update(dt, this.time, this.snow.intensity);
     this.director.update(dt);
 
     for (const actor of this.actors) actor.update(dt, this.time);
@@ -218,6 +220,7 @@ export class Scene {
     // Himmel & Atmosphaere
     this.scenery.drawHaze(ctx);
     this.scenery.drawSky(ctx, this.time);
+    this.scenery.drawClouds(ctx, this.time);
 
     // Weit entfernte Flocken
     this.snow.draw(ctx, this.time, 0);

@@ -113,14 +113,19 @@ class Cdp {
 
 const COMPOSITE = `(() => {
   const src = document.getElementById('scene');
+  const scene = window.__schneeScene;
   const c = document.createElement('canvas');
   c.width = src.width;
   c.height = src.height;
   const x = c.getContext('2d');
+  const day = scene && scene.scenery && typeof scene.scenery.dayAmountAt === 'function'
+    ? scene.scenery.dayAmountAt(scene.time)
+    : 0;
+  const mix = (night, bright) => Math.round(night + (bright - night) * day);
   const g = x.createLinearGradient(0, 0, 0, c.height);
-  g.addColorStop(0, '#102a43');
-  g.addColorStop(0.55, '#1d4260');
-  g.addColorStop(1, '#2c5877');
+  g.addColorStop(0, 'rgb(' + mix(16, 74) + ',' + mix(42, 128) + ',' + mix(67, 170) + ')');
+  g.addColorStop(0.55, 'rgb(' + mix(29, 120) + ',' + mix(66, 168) + ',' + mix(96, 204) + ')');
+  g.addColorStop(1, 'rgb(' + mix(44, 168) + ',' + mix(88, 202) + ',' + mix(119, 226) + ')');
   x.fillStyle = g;
   x.fillRect(0, 0, c.width, c.height);
   x.drawImage(src, 0, 0);
@@ -188,6 +193,25 @@ async function main() {
   })()`);
   console.log('Zustand nach dem Start:', boot);
   await capture(cdp, '01-start.png');
+
+  // Himmel bei Mittag: Sonne, Wolken und blaue Tagesstimmung pruefen.
+  const noon = await cdp.eval(`(() => {
+    const s = window.__schneeScene;
+    const before = s.time;
+    s.time = s.scenery.cycleSeconds * 0.5;
+    s.scenery.time = s.time;
+    s.draw();
+    return { before, day: s.scenery.dayAmountAt(s.time) };
+  })()`);
+  console.log('Himmel am Mittag:', noon);
+  await capture(cdp, '38-himmel-tag.png');
+  await cdp.eval(`(() => {
+    const s = window.__schneeScene;
+    s.time = ${JSON.stringify(noon.before)};
+    s.scenery.time = s.time;
+    s.draw();
+    return true;
+  })()`);
 
   // 60 Sekunden simulieren: Schneedecke waechst, erste Auftritte kommen.
   await cdp.eval(`(() => {
